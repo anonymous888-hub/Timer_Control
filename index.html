@@ -585,8 +585,8 @@ const WRITE_TIMEOUT_MS = 4000, MAX_CMD_AGE_MS = 5000;
 const ICONS = ['▶','⏸','↺','■','🕐','⚡','🔥','🎯','🔔','🚀','✅','⛔','🌟','💡','🎬','📢','🏁','⏱','🎮','🎪','🏆','⭐','🎵','📍','🔴','🟡','🟢','🔵','❄️','🌊'];
 const COLORS = ['#7ee8fa','#ff80ab','#ffd700','#00ff88','#ff4444','#c084fc','#fb923c','#34d399','#60a5fa','#f472b6','#a3e635','#94a3b8','#ffffff','#e879f9','#4ade80','#f87171'];
 const CTRL = [{v:'start',l:'▶ START'},{v:'pause',l:'⏸ PAUSE'},{v:'reset',l:'↺ RESET'},{v:'stop',l:'■ STOP'}];
-const VALID_CTRL = {start:1, pause:1, reset:1, stop:1};
-const VALID_CMD_TYPES = {control:1, set:1, add:1, sub:1, custom:1};
+const VALID_CTRL_SET = new Set(['start', 'pause', 'reset', 'stop']);
+const VALID_CMD_TYPE_SET = new Set(['control', 'set', 'add', 'sub', 'custom']);
 const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 
 /* ═══ SESSION & CONNECTION STATE ═══ */
@@ -663,10 +663,11 @@ function updateConnBadge() {
     lbl.classList.add('err');
     return;
   }
-  const hydrating = _activeUid && (!fb.hydrated || !fb2.hydrated || !_shortcutsHydrated);
-  if (_pendingWrites > 0 || hydrating) {
+  const hydrating = _activeUid && (!fb.hydrated || !fb2.hydrated || !_shortcutsHydrated || !_shortcutsWritable);
+  const uncertain = _activeUid && (!!fb.uncertainOpId || !!fb2.uncertainOpId);
+  if (_pendingWrites > 0 || hydrating || uncertain) {
     dot.className = 'dot pending';
-    lbl.textContent = 'SYNCING';
+    lbl.textContent = uncertain ? 'VERIFYING' : 'SYNCING';
     lbl.classList.add('warn');
     return;
   }
@@ -678,12 +679,17 @@ function updateControlsLock() {
   const t1Wrap = document.getElementById('t1ControlsWrap');
   const t2Wrap = document.getElementById('t2ControlsWrap');
   const scWrap = document.getElementById('shortcutsWrap');
-  const lock1 = !_activeUid || !fb.hydrated;
-  const lock2 = !_activeUid || !fb2.hydrated;
+  const edBtn  = document.getElementById('editBtn');
+  const sdBtn  = document.getElementById('seedBtn');
+  const lock1 = !_activeUid || !fb.hydrated || !!fb.uncertainOpId;
+  const lock2 = !_activeUid || !fb2.hydrated || !!fb2.uncertainOpId;
   const lockSc = !_activeUid || !_shortcutsHydrated;
+  const lockScEdit = lockSc || !_shortcutsWritable;
   if (t1Wrap) t1Wrap.classList.toggle('is-locked', lock1);
   if (t2Wrap) t2Wrap.classList.toggle('is-locked', lock2);
   if (scWrap) scWrap.classList.toggle('is-locked', lockSc);
+  if (edBtn) edBtn.disabled = lockScEdit;
+  if (sdBtn) sdBtn.disabled = lockScEdit;
 }
 
 /* ═══ TIMER STATE CHANNELS ═══ */
@@ -699,6 +705,11 @@ const fb = {
   phase:     'ready',
   round:     0,
   rev:       0,
+  lastOpId:  '',
+  inFlight:  null,
+  cmdQueue:  [],
+  uncertainOpId: '',
+  uncertainLabel: '',
   hydrated:  false,
   sub:       null
 };
@@ -717,6 +728,11 @@ const fb2 = {
   phase:     'ready',
   round:     0,
   rev:       0,
+  lastOpId:  '',
+  inFlight:  null,
+  cmdQueue:  [],
+  uncertainOpId: '',
+  uncertainLabel: '',
   hydrated:  false,
   sub:       null
 };
@@ -870,6 +886,11 @@ function resetChannelObject(ch) {
   ch.phase     = 'ready';
   ch.round     = 0;
   ch.rev       = 0;
+  ch.lastOpId  = '';
+  ch.inFlight  = null;
+  ch.cmdQueue  = [];
+  ch.uncertainOpId = '';
+  ch.uncertainLabel = '';
   ch.hydrated  = false;
 }
 
@@ -882,7 +903,8 @@ function normalizeRawState(st, defaultSec) {
       updatedAt:   null,
       phase:       'ready',
       round:       0,
-      rev:         0
+      rev:         0,
+      lastOpId:    ''
     };
   }
   const defT = (Number.isFinite(st.defaultTime) && st.defaultTime >= 1 && st.defaultTime <= MAX_TIMER_SEC)
@@ -893,6 +915,7 @@ function normalizeRawState(st, defaultSec) {
   const updatedAt = (Number.isFinite(st.updatedAt) && st.updatedAt > 0) ? st.updatedAt : null;
   const round = (Number.isInteger(st.round) && st.round >= 0) ? st.round : 0;
   const rev   = (Number.isInteger(st.rev) && st.rev >= 0) ? st.rev : 0;
+  const lastOpId = (typeof st.lastOpId === 'string') ? st.lastOpId.slice(0, 80) : '';
   const phase = inferPhase(st, defT, tLeft, isRunning);
   return {
     defaultTime: defT,
@@ -901,11 +924,32 @@ function normalizeRawState(st, defaultSec) {
     updatedAt:   updatedAt,
     phase:       phase,
     round:       round,
-    rev:         rev
+    rev:         rev,
+    lastOpId:    lastOpId
   };
 }
 
+function reconcileChannelOutcome(ch) {
+  if (!ch.uncertainOpId) return;
+  if (ch.lastOpId === ch.uncertainOpId) {
+    ch.uncertainOpId = '';
+    ch.uncertainLabel = '';
+    return;
+  }
+  if (ch.inFlight && ch.inFlight.opId === ch.uncertainOpId) {
+    const inf = ch.inFlight;
+    if (ch.rev > inf.baseRev || ch.round > inf.expectedRound) {
+      ch.uncertainOpId = '';
+      ch.uncertainLabel = '';
+    }
+    return;
+  }
+  ch.uncertainOpId = '';
+  ch.uncertainLabel = '';
+}
+
 function applySnapshotToChannel(ch, rawVal) {
+  const wasUncertain = !!ch.uncertainOpId;
   const norm = normalizeRawState(rawVal, ch.defaultSec);
   ch.hydrated  = true;
   ch.defT      = norm.defaultTime;
@@ -915,6 +959,12 @@ function applySnapshotToChannel(ch, rawVal) {
   ch.phase     = norm.phase;
   ch.round     = norm.round;
   ch.rev       = norm.rev;
+  ch.lastOpId  = norm.lastOpId;
+
+  reconcileChannelOutcome(ch);
+  if (wasUncertain && !ch.uncertainOpId && _pendingWrites === 0 && !_lastSyncError) {
+    hideBanner();
+  }
 
   if (ch === fb) {
     renderLive();
@@ -990,14 +1040,22 @@ function detachTimerListener2() {
 }
 
 /* ════════════════════════════════════════════════════════════
-   ATOMIC TRANSACTION WRITER (Confirmed Writes + Stale Guard)
+   ATOMIC TRANSACTION WRITER (Ordered Queue + Round CAS + Outcome Verification)
    ════════════════════════════════════════════════════════════ */
-function commitChannelTransaction(ch, opts) {
+function nextOpId(ch) {
+  return ch.path + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+function enqueueChannelTransaction(ch, opts) {
   if (!_activeUid || !db) return;
   const prefix = ch.isSecond ? '[T2] ' : '';
 
   if (!ch.hydrated) {
     showBanner('warn', 'กำลังโหลดข้อมูลล่าสุดของบัญชี กรุณารอสักครู่');
+    return;
+  }
+  if (ch.uncertainOpId) {
+    showBanner('warn', 'ยังไม่ทราบผลของคำสั่ง "' + (ch.uncertainLabel || 'ก่อนหน้า') + '" กำลังเทียบสถานะกับเซิร์ฟเวอร์ กรุณารอสักครู่');
     return;
   }
   if (!_isConnected) {
@@ -1006,43 +1064,85 @@ function commitChannelTransaction(ch, opts) {
     return;
   }
 
-  const uid = _activeUid;
+  if (ch.inFlight) {
+    if (ch.cmdQueue.length >= 8) {
+      showBanner('warn', 'มีคำสั่งรอคิวหลายรายการ กรุณารอสักครู่');
+      return;
+    }
+    ch.cmdQueue.push(opts);
+    showBanner('warn', 'เข้าคิวคำสั่ง ' + (opts.label || opts.logType || 'CMD') + ' ต่อจากคำสั่งก่อนหน้า');
+    return;
+  }
+
+  executeChannelTransaction(ch, opts);
+}
+
+function drainChannelQueue(ch) {
+  if (!_activeUid || !db || !_isConnected) {
+    ch.cmdQueue = [];
+    return;
+  }
+  if (ch.inFlight || ch.uncertainOpId || !ch.hydrated) return;
+  if (ch.cmdQueue.length === 0) return;
+  const nextOpts = ch.cmdQueue.shift();
+  executeChannelTransaction(ch, nextOpts);
+}
+
+function executeChannelTransaction(ch, opts) {
+  if (!_activeUid || !db) return;
+  const prefix = ch.isSecond ? '[T2] ' : '';
+  const uidVal = _activeUid;
   const epoch = _sessionEpoch;
   const issuedConnEpoch = _connEpoch;
   const expectedRound = ch.round;
+  const baseRev = ch.rev;
+  const opId = nextOpId(ch);
   const issuedAt = Date.now();
-  const stateRef = db.ref('users/' + uid + '/' + ch.path + '/state');
-  const cmdRef   = db.ref('users/' + uid + '/' + ch.path + '/command');
+  const stateRef = db.ref('users/' + uidVal + '/' + ch.path + '/state');
+  const cmdRef   = db.ref('users/' + uidVal + '/' + ch.path + '/command');
   let abortReason = '';
   let settled = false;
+
+  ch.inFlight = {
+    opId: opId,
+    label: opts.label || opts.logType || 'CMD',
+    expectedRound: expectedRound,
+    baseRev: baseRev
+  };
 
   _pendingWrites++;
   updateConnBadge();
 
   const slowTimer = setTimeout(function() {
-    if (settled || _sessionEpoch !== epoch) return;
+    if (settled || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
     showBanner('warn', 'ยังไม่ได้รับการยืนยันจาก Firebase (เครือข่ายอาจค้าง)...');
   }, WRITE_TIMEOUT_MS);
 
   const expireTimer = setTimeout(function() {
-    if (settled || _sessionEpoch !== epoch) return;
-    _connEpoch++;
-    showBanner('err', 'คำสั่งหมดเวลาเนื่องจากเครือข่ายค้าง ยกเลิกคำสั่งเก่าเพื่อความปลอดภัย');
-    if (db && typeof db.goOffline === 'function' && typeof db.goOnline === 'function') {
-      try {
-        db.goOffline();
-        setTimeout(function() {
-          try { db.goOnline(); } catch (e) {}
-        }, 50);
-      } catch (e) {}
+    if (settled || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
+    ch.cmdQueue = [];
+    if (ch.lastOpId === opId) {
+      ch.uncertainOpId = '';
+      ch.uncertainLabel = '';
+      return;
     }
+    ch.uncertainOpId = opId;
+    ch.uncertainLabel = opts.label || opts.logType || 'CMD';
+    updateControlsLock();
+    updateConnBadge();
+    showBanner('warn', 'ยังไม่ทราบผลของคำสั่ง "' + ch.uncertainLabel + '" (คำยืนยันล่าช้า) กำลังตรวจสอบสถานะจากเซิร์ฟเวอร์ก่อนให้กดซ้ำ');
+    stateRef.once('value', function(s) {
+      if (_sessionEpoch === epoch && _activeUid === uidVal) {
+        applySnapshotToChannel(ch, s.val());
+      }
+    }, function() {});
   }, MAX_CMD_AGE_MS);
 
   let txAttempt = 0;
   stateRef.transaction(function(current) {
     txAttempt++;
     abortReason = '';
-    if (_sessionEpoch !== epoch || _activeUid !== uid) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
       abortReason = 'session_changed';
       return;
     }
@@ -1059,31 +1159,47 @@ function commitChannelTransaction(ch, opts) {
         updatedAt:   ch.updatedAt,
         phase:       ch.phase,
         round:       ch.round,
-        rev:         ch.rev
+        rev:         ch.rev,
+        lastOpId:    ch.lastOpId
       };
     } else {
       base = normalizeRawState(current, ch.defaultSec);
     }
-    return opts.mutate(base, expectedRound, function(reason) {
+    const nextState = opts.mutate(base, expectedRound, function(reason) {
       abortReason = reason;
     });
+    if (nextState && typeof nextState === 'object') {
+      nextState.lastOpId = opId;
+    }
+    return nextState;
   }, function(err, committed, snap) {
     settled = true;
     clearTimeout(slowTimer);
     clearTimeout(expireTimer);
-    _pendingWrites = Math.max(0, _pendingWrites - 1);
-    if (_sessionEpoch !== epoch || _activeUid !== uid) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
       updateConnBadge();
       return;
     }
 
+    _pendingWrites = Math.max(0, _pendingWrites - 1);
+    const wasUncertain = (ch.uncertainOpId === opId);
+    if (ch.inFlight && ch.inFlight.opId === opId) {
+      ch.inFlight = null;
+    }
+
     if (err) {
+      if (wasUncertain) {
+        ch.uncertainOpId = '';
+        ch.uncertainLabel = '';
+      }
+      ch.cmdQueue = [];
       _lastSyncError = (err && (err.code || err.message)) ? String(err.code || err.message) : 'WRITE_FAILED';
+      updateControlsLock();
       updateConnBadge();
       showBanner('err', 'ส่งคำสั่งไม่สำเร็จ (' + _lastSyncError + ') ดึงค่าจริงกลับแล้ว');
       addLog('err', prefix + 'ส่งล้มเหลว: ' + (opts.label || opts.logType || 'CMD'));
       stateRef.once('value', function(s) {
-        if (_sessionEpoch === epoch && _activeUid === uid) {
+        if (_sessionEpoch === epoch && _activeUid === uidVal) {
           applySnapshotToChannel(ch, s.val());
         }
       }, function() {
@@ -1093,18 +1209,36 @@ function commitChannelTransaction(ch, opts) {
     }
 
     if (!committed) {
+      if (wasUncertain) {
+        ch.uncertainOpId = '';
+        ch.uncertainLabel = '';
+      }
       if (snap) applySnapshotToChannel(ch, snap.val());
+      updateControlsLock();
       updateConnBadge();
       if (abortReason === 'round_mismatch' || abortReason === 'stale') {
+        ch.cmdQueue = [];
         showBanner('warn', 'ยกเลิกคำสั่งเก่า เพราะสถานะรอบเวลาเปลี่ยนไปแล้ว');
         addLog('err', prefix + 'ยกเลิกคำสั่งรอบเก่า: ' + (opts.label || opts.logType || 'CMD'));
+        return;
       }
+      if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId && !_lastSyncError) {
+        hideBanner();
+      }
+      drainChannelQueue(ch);
       return;
     }
 
+    if (wasUncertain) {
+      ch.uncertainOpId = '';
+      ch.uncertainLabel = '';
+    }
     _lastSyncError = '';
-    if (_pendingWrites === 0) hideBanner();
     if (snap) applySnapshotToChannel(ch, snap.val());
+    if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId) {
+      hideBanner();
+    }
+    updateControlsLock();
     updateConnBadge();
 
     if (opts.cmdMirror) {
@@ -1116,6 +1250,7 @@ function commitChannelTransaction(ch, opts) {
 
     addLog(opts.logType || 'custom', prefix + (opts.logDetail || ''));
     if (typeof opts.onSuccess === 'function') opts.onSuccess();
+    drainChannelQueue(ch);
   }, false);
 }
 
@@ -1128,18 +1263,24 @@ function calcBaseLiveLeft(base) {
 }
 
 function runChannelCmd(ch, cmd, logType, logDetail) {
-  if (!VALID_CTRL[cmd]) return;
-  if (cmd === 'start' && ch.hydrated && ch.running) return;
-  if (cmd === 'pause' && ch.hydrated && !ch.running) return;
+  if (!VALID_CTRL_SET.has(cmd)) return;
+  const hasPending = !!ch.inFlight || ch.cmdQueue.length > 0;
+  if (!hasPending) {
+    if (cmd === 'start' && ch.hydrated && ch.running) return;
+    if (cmd === 'pause' && ch.hydrated && !ch.running) return;
+  }
 
-  commitChannelTransaction(ch, {
+  enqueueChannelTransaction(ch, {
     label: cmd.toUpperCase(),
     logType: logType || cmd,
     logDetail: logDetail || '',
     cmdMirror: cmd,
     mutate: function(base, expectedRound, setAbort) {
+      if (base.round !== expectedRound) {
+        setAbort('round_mismatch');
+        return;
+      }
       if (cmd === 'start') {
-        if (base.round !== expectedRound) { setAbort('round_mismatch'); return; }
         if (base.isRunning) { setAbort('noop'); return; }
         return {
           defaultTime: base.defaultTime,
@@ -1152,7 +1293,6 @@ function runChannelCmd(ch, cmd, logType, logDetail) {
         };
       }
       if (cmd === 'pause') {
-        if (base.round !== expectedRound) { setAbort('round_mismatch'); return; }
         if (!base.isRunning) { setAbort('noop'); return; }
         const curLeft = calcBaseLiveLeft(base);
         return {
@@ -1165,16 +1305,20 @@ function runChannelCmd(ch, cmd, logType, logDetail) {
           updatedAt:   firebase.database.ServerValue.TIMESTAMP
         };
       }
-      const nextPhase = cmd === 'stop' ? 'stopped' : 'ready';
-      return {
-        defaultTime: base.defaultTime,
-        timeLeft:    base.defaultTime,
-        isRunning:   false,
-        phase:       nextPhase,
-        round:       base.round + 1,
-        rev:         base.rev + 1,
-        updatedAt:   firebase.database.ServerValue.TIMESTAMP
-      };
+      if (cmd === 'stop' || cmd === 'reset') {
+        const nextPhase = cmd === 'stop' ? 'stopped' : 'ready';
+        return {
+          defaultTime: base.defaultTime,
+          timeLeft:    base.defaultTime,
+          isRunning:   false,
+          phase:       nextPhase,
+          round:       base.round + 1,
+          rev:         base.rev + 1,
+          updatedAt:   firebase.database.ServerValue.TIMESTAMP
+        };
+      }
+      setAbort('invalid_cmd');
+      return;
     }
   });
 }
@@ -1206,7 +1350,7 @@ function runChannelSet(ch, sec, chipEl, customDetail) {
     showBanner('err', 'เวลาที่ตั้งต้องเป็นจำนวนเต็มตั้งแต่ 1 วินาที ถึง 23:59:59');
     return;
   }
-  commitChannelTransaction(ch, {
+  enqueueChannelTransaction(ch, {
     label: 'SET ' + hms(validSec),
     logType: 'set',
     logDetail: customDetail || hms(validSec),
@@ -1217,7 +1361,11 @@ function runChannelSet(ch, sec, chipEl, customDetail) {
         if (chipEl) chipEl.classList.add('active');
       }
     },
-    mutate: function(base) {
+    mutate: function(base, expectedRound, setAbort) {
+      if (base.round !== expectedRound) {
+        setAbort('round_mismatch');
+        return;
+      }
       return {
         defaultTime: validSec,
         timeLeft:    validSec,
@@ -1237,7 +1385,7 @@ function runChannelAdjust(ch, delta, customDetail) {
     showBanner('err', 'ค่าปรับเวลาต้องเป็นจำนวนเต็มที่ไม่เป็นศูนย์');
     return;
   }
-  commitChannelTransaction(ch, {
+  enqueueChannelTransaction(ch, {
     label: (n > 0 ? '+' : '') + n + 's',
     logType: n > 0 ? 'add' : 'sub',
     logDetail: customDetail || ((n > 0 ? '+' : '') + n + 's'),
@@ -1370,7 +1518,7 @@ function parseCustomCommand(raw) {
     str = str.slice(7).trim();
   }
 
-  if (VALID_CTRL[str]) {
+  if (VALID_CTRL_SET.has(str)) {
     return { target: target, action: 'control', value: str };
   }
   let m = /^set_(\d+)$/.exec(str);
@@ -1402,7 +1550,9 @@ const PREF = 'kk_pref_v3';
 const LEGACY_PREF = 'kk_pref_v2';
 let _pageRef = null;
 let _pageSub = null;
+let _legacyPageRef = null;
 let _shortcutsHydrated = false;
+let _shortcutsWritable = false;
 
 function syncPageColsUI() {
   const g = document.getElementById('scGrid');
@@ -1463,6 +1613,11 @@ function setShortcutPage(n) {
 
 function pageRef() {
   if (!_activeUid || !db) return null;
+  return db.ref('users/' + _activeUid + '/shortcuts_v2/page_' + currentPage);
+}
+
+function legacyPageRef() {
+  if (!_activeUid || !db) return null;
   return db.ref('users/' + _activeUid + '/shortcuts_page_' + currentPage);
 }
 
@@ -1472,7 +1627,9 @@ function _detachPageListener() {
   }
   _pageSub = null;
   _pageRef = null;
+  _legacyPageRef = null;
   _shortcutsHydrated = false;
+  _shortcutsWritable = false;
 }
 
 function uid() {
@@ -1494,23 +1651,35 @@ function defaultShortcutsArray() {
 
 function arrayToPagePayload(arr) {
   const items = {};
+  const seenIds = new Set();
   arr.forEach(function(item, idx) {
-    const norm = normalizeShortcut(item, item && item.id ? String(item.id) : ('sc_' + idx), idx);
+    let baseId = (item && typeof item.id === 'string' && item.id.trim()) ? item.id.trim().slice(0, 56) : ('sc_' + idx);
+    baseId = baseId.replace(/[.#$\[\]\/]/g, '_');
+    if (!baseId || baseId === '_meta' || baseId === 'items') baseId = 'sc_' + idx;
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (seenIds.has(uniqueId)) {
+      uniqueId = baseId + '_' + suffix;
+      suffix++;
+    }
+    seenIds.add(uniqueId);
+    const norm = normalizeShortcut(Object.assign({}, item, { id: uniqueId }), uniqueId, idx);
     if (norm) items[norm.id] = norm;
   });
   return {
-    _meta: { seeded: true },
+    _meta: { seeded: true, schema: 2, count: Object.keys(items).length },
     items: items
   };
 }
 
 function normalizeShortcut(raw, fallbackId, idx) {
   if (!raw || typeof raw !== 'object') return null;
-  const id = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim().slice(0, 64) : String(fallbackId || uid());
+  const rawId = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim().slice(0, 64) : String(fallbackId || uid());
+  const id = rawId.replace(/[.#$\[\]\/]/g, '_') || ('sc_' + idx);
   const label = (typeof raw.label === 'string') ? raw.label.trim().slice(0, 22) : '';
   if (!label) return null;
   const sub = (typeof raw.sub === 'string') ? raw.sub.trim().slice(0, 22) : '';
-  const cmdType = (typeof raw.cmdType === 'string' && VALID_CMD_TYPES[raw.cmdType]) ? raw.cmdType : 'control';
+  const cmdType = (typeof raw.cmdType === 'string' && VALID_CMD_TYPE_SET.has(raw.cmdType)) ? raw.cmdType : 'control';
   const cmdValue = (raw.cmdValue !== undefined && raw.cmdValue !== null) ? String(raw.cmdValue).trim().slice(0, 64) : '';
   const icon = (typeof raw.icon === 'string' && raw.icon.trim()) ? raw.icon.trim().slice(0, 8) : '⚡';
   const color = safeColor(raw.color);
@@ -1527,28 +1696,98 @@ function normalizeShortcut(raw, fallbackId, idx) {
   };
 }
 
+function extractShortcutsFromLegacyValue(legacyVal) {
+  const list = [];
+  const seen = new Set();
+  function pushItem(item, fallbackKey, idx) {
+    const norm = normalizeShortcut(item, fallbackKey, idx);
+    if (!norm) return;
+    let finalId = norm.id;
+    let n = 2;
+    while (seen.has(finalId)) {
+      finalId = norm.id + '_' + n;
+      n++;
+    }
+    seen.add(finalId);
+    norm.id = finalId;
+    list.push(norm);
+  }
+
+  if (Array.isArray(legacyVal)) {
+    legacyVal.forEach(function(item, idx) {
+      pushItem(item, 'legacy_' + idx, idx);
+    });
+    return { found: list.length > 0, emptyConfirmed: false, list: list };
+  }
+  if (legacyVal && typeof legacyVal === 'object') {
+    const hasSeeded = !!(legacyVal._meta && legacyVal._meta.seeded === true);
+    if (legacyVal.items && typeof legacyVal.items === 'object') {
+      Object.keys(legacyVal.items).forEach(function(k, idx) {
+        pushItem(legacyVal.items[k], k, idx);
+      });
+    }
+    Object.keys(legacyVal).forEach(function(k, idx) {
+      if (k === '_meta' || k === 'items') return;
+      const v = legacyVal[k];
+      if (v && typeof v === 'object') {
+        pushItem(v, 'legacy_' + k, list.length + idx);
+      }
+    });
+    list.sort(function(a, b) {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+    });
+    return {
+      found: list.length > 0,
+      emptyConfirmed: hasSeeded && list.length === 0,
+      list: list
+    };
+  }
+  return { found: false, emptyConfirmed: false, list: [] };
+}
+
 function parseShortcutsSnapshot(val) {
   if (Array.isArray(val)) {
-    const list = [];
-    val.forEach(function(item, idx) {
-      const norm = normalizeShortcut(item, 'legacy_' + idx, idx);
-      if (norm) list.push(norm);
-    });
-    return { kind: 'legacy_array', list: list };
+    const ext = extractShortcutsFromLegacyValue(val);
+    return { kind: 'legacy_shape', list: ext.list };
   }
   if (val && typeof val === 'object') {
     const hasSeeded = !!(val._meta && val._meta.seeded === true);
+    const list = [];
+    const seen = new Set();
+    let hasStrayLegacyKeys = false;
+
     if (val.items && typeof val.items === 'object') {
-      const list = [];
-      const keys = Object.keys(val.items);
-      keys.forEach(function(k, idx) {
+      Object.keys(val.items).forEach(function(k, idx) {
         const norm = normalizeShortcut(val.items[k], k, idx);
-        if (norm) list.push(norm);
+        if (norm && !seen.has(norm.id)) {
+          seen.add(norm.id);
+          list.push(norm);
+        }
       });
-      list.sort(function(a, b) {
-        if (a.order !== b.order) return a.order - b.order;
-        return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
-      });
+    }
+    Object.keys(val).forEach(function(k, idx) {
+      if (k === '_meta' || k === 'items') return;
+      const v = val[k];
+      if (v && typeof v === 'object' && typeof v.label === 'string') {
+        hasStrayLegacyKeys = true;
+        const norm = normalizeShortcut(v, 'legacy_' + k, list.length + idx);
+        if (norm && !seen.has(norm.id)) {
+          seen.add(norm.id);
+          list.push(norm);
+        }
+      }
+    });
+
+    list.sort(function(a, b) {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+    });
+
+    if (hasStrayLegacyKeys) {
+      return { kind: 'mixed_shape', list: list };
+    }
+    if (val.items && typeof val.items === 'object') {
       return { kind: 'structured', list: list };
     }
     if (hasSeeded) {
@@ -1568,6 +1807,13 @@ function loadData() {
 function loadPageShortcuts() {
   _detachPageListener();
   shortcuts = [];
+  if (editMode) {
+    editMode = false;
+    const btn = document.getElementById('editBtn');
+    const seed = document.getElementById('seedBtn');
+    if (btn) { btn.textContent = '✏ EDIT'; btn.classList.remove('on'); }
+    if (seed) seed.classList.remove('show');
+  }
   renderGrid();
   updateControlsLock();
   updateConnBadge();
@@ -1575,51 +1821,151 @@ function loadPageShortcuts() {
   if (!_activeUid || !db) return;
   const uidVal = _activeUid;
   const epoch = _sessionEpoch;
+  const pageNum = currentPage;
   const ref = pageRef();
+  const legRef = legacyPageRef();
   if (!ref) return;
   _pageRef = ref;
+  _legacyPageRef = legRef;
+  let migrationInFlight = false;
 
   const onVal = function(snap) {
-    if (_sessionEpoch !== epoch || _activeUid !== uidVal) return;
-    _shortcutsHydrated = true;
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
     const raw = snap.val();
     const parsed = parseShortcutsSnapshot(raw);
 
     if (parsed.kind === 'uninitialized') {
-      if (_isConnected) {
+      _shortcutsHydrated = false;
+      _shortcutsWritable = false;
+      updateControlsLock();
+      updateConnBadge();
+
+      if (!_isConnected) {
+        shortcuts = defaultShortcutsArray();
+        _shortcutsHydrated = true;
+        renderGrid();
+        updateControlsLock();
+        updateConnBadge();
+        return;
+      }
+      if (migrationInFlight) return;
+      migrationInFlight = true;
+
+      const seedFromList = function(sourceList, isIntentionalEmpty, expectedCount) {
+        const targetPayload = isIntentionalEmpty
+          ? { _meta: { seeded: true, schema: 2, count: 0 } }
+          : arrayToPagePayload(sourceList);
+        const migratedCount = targetPayload.items ? Object.keys(targetPayload.items).length : 0;
+        if (!isIntentionalEmpty && expectedCount > 0 && migratedCount !== expectedCount) {
+          migrationInFlight = false;
+          _lastSyncError = 'MIGRATION_COUNT_MISMATCH';
+          updateControlsLock();
+          updateConnBadge();
+          showBanner('err', 'ตรวจพบจำนวนปุ่มเดิมไม่ตรงกัน (' + migratedCount + '/' + expectedCount + ') บล็อกการเขียนทับอัตโนมัติ');
+          return;
+        }
         ref.transaction(function(cur) {
           if (cur !== null && cur !== undefined) return;
-          return arrayToPagePayload(defaultShortcutsArray());
-        }, function(err) {
-          if (err && _sessionEpoch === epoch) {
-            showBanner('err', 'สร้างปุ่มเริ่มต้นไม่สำเร็จ: ' + (err.code || err.message || 'ERROR'));
+          return targetPayload;
+        }, function(txErr) {
+          migrationInFlight = false;
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (txErr) {
+            _shortcutsHydrated = true;
+            _shortcutsWritable = false;
+            _lastSyncError = String(txErr.code || txErr.message || 'SHORTCUT_MIGRATE_ERR');
+            updateControlsLock();
+            updateConnBadge();
+            showBanner('err', 'ย้ายหรือสร้างชุดปุ่มลัดไม่สำเร็จ (' + _lastSyncError + ') ล็อกการแก้ไขชั่วคราว');
           }
         }, false);
+      };
+
+      if (legRef) {
+        legRef.once('value', function(legSnap) {
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          const ext = extractShortcutsFromLegacyValue(legSnap.val());
+          if (ext.found) {
+            shortcuts = ext.list;
+            renderGrid();
+            seedFromList(ext.list, false, ext.list.length);
+          } else if (ext.emptyConfirmed) {
+            shortcuts = [];
+            renderGrid();
+            seedFromList([], true, 0);
+          } else {
+            const defs = defaultShortcutsArray();
+            shortcuts = defs;
+            renderGrid();
+            seedFromList(defs, false, defs.length);
+          }
+        }, function(legErr) {
+          migrationInFlight = false;
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          _shortcutsHydrated = true;
+          _shortcutsWritable = false;
+          _lastSyncError = String((legErr && (legErr.code || legErr.message)) || 'LEGACY_READ_ERR');
+          updateControlsLock();
+          updateConnBadge();
+          showBanner('err', 'อ่านปุ่มลัดเดิมไม่สำเร็จ (' + _lastSyncError + ') ล็อกการแก้ไขเพื่อป้องกันข้อมูลสูญหาย');
+        });
       } else {
-        shortcuts = defaultShortcutsArray();
-        renderGrid();
+        const defs = defaultShortcutsArray();
+        seedFromList(defs, false, defs.length);
       }
-    } else if (parsed.kind === 'legacy_array') {
-      shortcuts = parsed.list;
-      renderGrid();
-      if (_isConnected) {
-        ref.transaction(function(cur) {
-          if (!Array.isArray(cur)) return;
-          return arrayToPagePayload(cur);
-        }, function() {}, false);
-      }
-    } else {
-      shortcuts = parsed.list;
-      renderGrid();
+      return;
     }
 
+    if (parsed.kind === 'legacy_shape' || parsed.kind === 'mixed_shape') {
+      shortcuts = parsed.list;
+      _shortcutsHydrated = true;
+      _shortcutsWritable = false;
+      renderGrid();
+      updateControlsLock();
+      updateConnBadge();
+
+      if (_isConnected && !migrationInFlight) {
+        migrationInFlight = true;
+        const expectedLen = parsed.list.length;
+        const cleanPayload = arrayToPagePayload(parsed.list);
+        const actualLen = Object.keys(cleanPayload.items || {}).length;
+        if (actualLen !== expectedLen) {
+          migrationInFlight = false;
+          _lastSyncError = 'MIGRATION_ID_CONFLICT';
+          updateConnBadge();
+          showBanner('err', 'ย้ายโครงสร้างปุ่มไม่สำเร็จ (จำนวน ID ไม่ตรง) ล็อกการแก้ไขเพื่อความปลอดภัย');
+          return;
+        }
+        ref.transaction(function() {
+          return cleanPayload;
+        }, function(txErr) {
+          migrationInFlight = false;
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (txErr) {
+            _shortcutsWritable = false;
+            _lastSyncError = String(txErr.code || txErr.message || 'MIGRATE_WRITE_ERR');
+            updateControlsLock();
+            updateConnBadge();
+            showBanner('err', 'แปลงข้อมูลปุ่มลัดไม่สำเร็จ (' + _lastSyncError + ') ล็อกการแก้ไขเพื่อป้องกันปุ่มหาย');
+          }
+        }, false);
+      }
+      return;
+    }
+
+    shortcuts = parsed.list;
+    _shortcutsHydrated = true;
+    _shortcutsWritable = true;
+    renderGrid();
     updateControlsLock();
     updateConnBadge();
   };
 
   const onErr = function(err) {
-    if (_sessionEpoch !== epoch || _activeUid !== uidVal) return;
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+    _shortcutsWritable = false;
     _lastSyncError = (err && err.code) ? String(err.code) : 'SHORTCUT_READ_ERR';
+    updateControlsLock();
     updateConnBadge();
     showBanner('err', 'โหลดปุ่มลัดไม่สำเร็จ: ' + _lastSyncError);
   };
@@ -1629,8 +1975,8 @@ function loadPageShortcuts() {
 }
 
 function writeShortcutUpdates(updates, actionDesc) {
-  if (!_activeUid || !_pageRef || !_shortcutsHydrated) {
-    showBanner('warn', 'กำลังซิงก์หน้าปุ่มลัด กรุณารอสักครู่');
+  if (!_activeUid || !_pageRef || !_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'กำลังซิงก์หรือย้ายข้อมูลหน้าปุ่มลัด กรุณารอจนเสร็จก่อนแก้ไข');
     return false;
   }
   if (!_isConnected) {
@@ -1638,14 +1984,15 @@ function writeShortcutUpdates(updates, actionDesc) {
     return false;
   }
   const epoch = _sessionEpoch;
+  const uidVal = _activeUid;
   _pendingWrites++;
   updateConnBadge();
   _pageRef.update(updates, function(err) {
-    _pendingWrites = Math.max(0, _pendingWrites - 1);
-    if (_sessionEpoch !== epoch) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
       updateConnBadge();
       return;
     }
+    _pendingWrites = Math.max(0, _pendingWrites - 1);
     if (err) {
       _lastSyncError = (err && (err.code || err.message)) ? String(err.code || err.message) : 'SHORTCUT_WRITE_ERR';
       updateConnBadge();
@@ -1660,18 +2007,19 @@ function writeShortcutUpdates(updates, actionDesc) {
 }
 
 function resetPageDefaults() {
-  if (!_activeUid || !_pageRef || !_isConnected) {
-    showBanner('err', 'ต้องเชื่อมต่อออนไลน์ก่อนรีเซ็ตปุ่มเริ่มต้น');
+  if (!_activeUid || !_pageRef || !_isConnected || !_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('err', 'ต้องเชื่อมต่อและโหลดหน้าปุ่มลัดให้เสร็จก่อนรีเซ็ตปุ่มเริ่มต้น');
     return;
   }
   if (typeof confirm === 'function' && !confirm('รีเซ็ตปุ่มลัดหน้านี้กลับเป็นชุดเริ่มต้น 8 ปุ่ม?')) return;
   const payload = arrayToPagePayload(defaultShortcutsArray());
   const epoch = _sessionEpoch;
+  const uidVal = _activeUid;
   _pendingWrites++;
   updateConnBadge();
   _pageRef.set(payload, function(err) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) { updateConnBadge(); return; }
     _pendingWrites = Math.max(0, _pendingWrites - 1);
-    if (_sessionEpoch !== epoch) { updateConnBadge(); return; }
     if (err) {
       _lastSyncError = String(err.code || err.message || 'RESET_ERR');
       showBanner('err', 'รีเซ็ตปุ่มไม่สำเร็จ: ' + _lastSyncError);
@@ -1710,7 +2058,7 @@ function runShortcut(id) {
   if (!sc || !_activeUid) return;
 
   if (sc.cmdType === 'control') {
-    if (!VALID_CTRL[sc.cmdValue]) {
+    if (!VALID_CTRL_SET.has(sc.cmdValue)) {
       showBanner('err', 'ปุ่มลัดมีคำสั่งควบคุมไม่ถูกต้อง: ' + sc.cmdValue);
       return;
     }
@@ -1859,14 +2207,16 @@ function renderGrid() {
     g.appendChild(btn);
   });
 
-  const add = document.createElement('div');
-  add.className = 'sc-add';
-  add.addEventListener('click', function() { openModal(null); });
-  const plusSpan = document.createElement('span');
-  plusSpan.textContent = '＋';
-  add.appendChild(plusSpan);
-  add.appendChild(document.createTextNode('ADD'));
-  g.appendChild(add);
+  if (_shortcutsWritable) {
+    const add = document.createElement('div');
+    add.className = 'sc-add';
+    add.addEventListener('click', function() { openModal(null); });
+    const plusSpan = document.createElement('span');
+    plusSpan.textContent = '＋';
+    add.appendChild(plusSpan);
+    add.appendChild(document.createTextNode('ADD'));
+    g.appendChild(add);
+  }
 }
 
 function doSwap(a, b) {
@@ -1912,6 +2262,10 @@ function dupBtn(id) {
 }
 
 function toggleEditMode() {
+  if (!_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'ยังย้ายหรือซิงก์หน้าปุ่มลัดไม่เสร็จ ไม่สามารถเปิดโหมดแก้ไขได้');
+    return;
+  }
   editMode = !editMode;
   const btn = document.getElementById('editBtn');
   const seed = document.getElementById('seedBtn');
@@ -1925,6 +2279,10 @@ function toggleEditMode() {
 
 /* ═══ CONTEXT MENU ═══ */
 function showCtx(x, y) {
+  if (!_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'ยังย้ายหรือซิงก์หน้าปุ่มลัดไม่เสร็จ ไม่สามารถแก้ไขปุ่มได้');
+    return;
+  }
   const m = document.getElementById('ctxMenu');
   if (!m) return;
   m.style.display = 'block';
@@ -1960,6 +2318,10 @@ function setModalError(msg) {
 }
 
 function openModal(id) {
+  if (!_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'ยังย้ายหรือซิงก์หน้าปุ่มลัดไม่เสร็จ ไม่สามารถเพิ่มหรือแก้ไขปุ่มได้');
+    return;
+  }
   mEditId = id;
   setModalError('');
   const sc = id ? shortcuts.find(function(s) { return s.id === id; }) : null;
@@ -1969,7 +2331,7 @@ function openModal(id) {
   document.getElementById('mSub').value = sc ? (sc.sub || '') : '';
   mIcon  = sc ? (sc.icon || '⚡') : '⚡';
   mColor = sc ? safeColor(sc.color) : '#7ee8fa';
-  mType  = sc && VALID_CMD_TYPES[sc.cmdType] ? sc.cmdType : 'control';
+  mType  = sc && VALID_CMD_TYPE_SET.has(sc.cmdType) ? sc.cmdType : 'control';
   document.querySelectorAll('.cpill').forEach(function(p) {
     p.classList.toggle('on', p.getAttribute('data-t') === mType);
   });
@@ -2137,7 +2499,7 @@ function saveBtn() {
 
   if (mType === 'control') {
     const v = document.getElementById('mCtrl').value;
-    if (!VALID_CTRL[v]) {
+    if (!VALID_CTRL_SET.has(v)) {
       setModalError('คำสั่งควบคุมไม่ถูกต้อง');
       return;
     }
