@@ -705,6 +705,9 @@ const fb = {
   phase:     'ready',
   round:     0,
   rev:       0,
+  listenerSeq: 0,
+  versionResetSeq: 0,
+  hasVersionOnServer: true,
   lastOpId:  '',
   recentOps: [],
   inFlight:  null,
@@ -729,6 +732,9 @@ const fb2 = {
   phase:     'ready',
   round:     0,
   rev:       0,
+  listenerSeq: 0,
+  versionResetSeq: 0,
+  hasVersionOnServer: true,
   lastOpId:  '',
   recentOps: [],
   inFlight:  null,
@@ -888,6 +894,9 @@ function resetChannelObject(ch) {
   ch.phase     = 'ready';
   ch.round     = 0;
   ch.rev       = 0;
+  ch.listenerSeq = 0;
+  ch.versionResetSeq = 0;
+  ch.hasVersionOnServer = true;
   ch.lastOpId  = '';
   ch.recentOps = [];
   ch.inFlight  = null;
@@ -924,6 +933,7 @@ function normalizeRawState(st, defaultSec) {
       phase:       'ready',
       round:       0,
       rev:         0,
+      hasVersionFields: false,
       lastOpId:    '',
       recentOps:   []
     };
@@ -934,6 +944,7 @@ function normalizeRawState(st, defaultSec) {
   const tLeft = Number.isFinite(st.timeLeft) ? clampTimerSec(st.timeLeft, defT) : defT;
   const isRunning = st.isRunning === true;
   const updatedAt = (Number.isFinite(st.updatedAt) && st.updatedAt > 0) ? st.updatedAt : null;
+  const hasVersionFields = Number.isInteger(st.round) || Number.isInteger(st.rev);
   const round = (Number.isInteger(st.round) && st.round >= 0) ? st.round : 0;
   const rev   = (Number.isInteger(st.rev) && st.rev >= 0) ? st.rev : 0;
   const lastOpId = (typeof st.lastOpId === 'string') ? st.lastOpId.slice(0, 80) : '';
@@ -947,6 +958,7 @@ function normalizeRawState(st, defaultSec) {
     phase:       phase,
     round:       round,
     rev:         rev,
+    hasVersionFields: hasVersionFields,
     lastOpId:    lastOpId,
     recentOps:   recentOps
   };
@@ -958,14 +970,21 @@ function isChannelOpConfirmed(ch, opId) {
   return Array.isArray(ch.recentOps) && ch.recentOps.indexOf(opId) !== -1;
 }
 
-function isOlderSnapshotVersion(ch, norm, source) {
+function isOlderSnapshotVersion(ch, norm, source, originListenerSeq) {
   if (!ch.hydrated) return false;
-  // Only reject out-of-order delayed ACKs or delayed once() reads that carry an older round/rev
-  // than the authoritative realtime listener state; realtime listener snapshots ARE live DB truth
-  // (including manual DB resets or external rule/admin writes that reset round/rev).
   if (source === 'listener') return false;
-  if (norm.round < ch.round) return true;
-  if (norm.round === ch.round && norm.rev < ch.rev) return true;
+  if (originListenerSeq < ch.versionResetSeq) return true;
+  // If realtime listener received an unversioned write from an old remote tab (or newer listener update)
+  // AFTER this ACK/once() operation was issued, never let the late ACK overwrite the newer listener state!
+  if (typeof originListenerSeq === 'number' && originListenerSeq < ch.listenerSeq) {
+    if (!ch.hasVersionOnServer) return true;
+    if (norm.round < ch.round) return true;
+    if (norm.round === ch.round && norm.rev <= ch.rev) return true;
+  }
+  if (ch.hasVersionOnServer) {
+    if (norm.round < ch.round) return true;
+    if (norm.round === ch.round && norm.rev < ch.rev) return true;
+  }
   return false;
 }
 
@@ -977,17 +996,25 @@ function reconcileChannelOutcome(ch) {
     return;
   }
   if (!ch.inFlight || ch.inFlight.opId !== ch.uncertainOpId) {
-    // Only clear once the in-flight transaction itself has definitively settled!
     ch.uncertainOpId = '';
     ch.uncertainLabel = '';
   }
 }
 
-function applySnapshotToChannel(ch, rawVal, source) {
+function applySnapshotToChannel(ch, rawVal, source, originListenerSeq) {
   const isRealtimeEmpty = (source === 'listener' && (rawVal === null || rawVal === undefined));
   const norm = normalizeRawState(rawVal, ch.defaultSec);
-  if (!isRealtimeEmpty && isOlderSnapshotVersion(ch, norm, source)) {
+  if (!isRealtimeEmpty && isOlderSnapshotVersion(ch, norm, source, originListenerSeq)) {
     return;
+  }
+
+  if (source === 'listener') {
+    ch.listenerSeq++;
+    // A legacy write or reset starts a new history. Revisions from before
+    // that point remain incomparable even after versioned writers resume.
+    if (!norm.hasVersionFields || norm.round < ch.round || norm.rev < ch.rev) {
+      ch.versionResetSeq = ch.listenerSeq;
+    }
   }
 
   const wasUncertain = !!ch.uncertainOpId;
@@ -999,10 +1026,23 @@ function applySnapshotToChannel(ch, rawVal, source) {
   ch.phase     = norm.phase;
   ch.round     = norm.round;
   ch.rev       = norm.rev;
+  ch.hasVersionOnServer = norm.hasVersionFields;
   ch.lastOpId  = norm.lastOpId;
   ch.recentOps = norm.recentOps;
 
+  // If the current in-flight operation is NOW confirmed in server lastOpId/recentOps (via listener or once()),
+  // settle it immediately exactly once so queued commands (e.g. START -> PAUSE) drain right away without waiting for a 16s late ACK!
+  let confirmedInFlight = null;
+  if (ch.inFlight && isChannelOpConfirmed(ch, ch.inFlight.opId)) {
+    confirmedInFlight = ch.inFlight;
+  }
+
   reconcileChannelOutcome(ch);
+
+  if (confirmedInFlight && typeof confirmedInFlight.confirmViaSnapshot === 'function') {
+    confirmedInFlight.confirmViaSnapshot();
+  }
+
   if (wasUncertain && !ch.uncertainOpId && _pendingWrites === 0 && ch.cmdQueue.length === 0 && !_lastSyncError) {
     hideBanner();
   }
@@ -1018,10 +1058,7 @@ function applySnapshotToChannel(ch, rawVal, source) {
   }
   updateControlsLock();
   updateConnBadge();
-
-  if (wasUncertain && !ch.uncertainOpId && !ch.inFlight) {
-    drainChannelQueue(ch);
-  }
+  // The transaction outcome decides whether dependent commands run or are dropped.
 }
 
 function attachTimerListener() {
@@ -1100,6 +1137,17 @@ function dropQueuedChannelCommands(ch, reasonText) {
   addLog('err', prefix + 'ยกเลิกคิว (' + names + '): ' + reasonText);
 }
 
+function projectedNextRoundForQueue(ch) {
+  if (ch.cmdQueue && ch.cmdQueue.length > 0) {
+    const tail = ch.cmdQueue[ch.cmdQueue.length - 1];
+    return tail.enqueuedRound + (tail.roundDelta || 0);
+  }
+  if (ch.inFlight && Number.isInteger(ch.inFlight.expectedRound)) {
+    return ch.inFlight.expectedRound + (ch.inFlight.roundDelta || 0);
+  }
+  return ch.round;
+}
+
 function enqueueChannelTransaction(ch, opts) {
   if (!_activeUid || !db) return;
   const prefix = ch.isSecond ? '[T2] ' : '';
@@ -1118,10 +1166,13 @@ function enqueueChannelTransaction(ch, opts) {
     return;
   }
 
+  const roundDelta = Number.isInteger(opts.roundDelta) ? opts.roundDelta : 0;
+  const targetRound = ch.inFlight ? projectedNextRoundForQueue(ch) : ch.round;
   const stampedOpts = Object.assign({}, opts, {
+    roundDelta: roundDelta,
     enqueuedAt: Date.now(),
     enqueuedConnEpoch: _connEpoch,
-    enqueuedRound: (ch.inFlight && Number.isInteger(ch.inFlight.expectedRound)) ? ch.inFlight.expectedRound : ch.round
+    enqueuedRound: targetRound
   });
 
   if (ch.inFlight) {
@@ -1181,39 +1232,83 @@ function executeChannelTransaction(ch, opts) {
   const epoch = _sessionEpoch;
   const issuedConnEpoch = Number.isInteger(opts.enqueuedConnEpoch) ? opts.enqueuedConnEpoch : _connEpoch;
   const expectedRound = Number.isInteger(opts.enqueuedRound) ? opts.enqueuedRound : ch.round;
+  const roundDelta = Number.isInteger(opts.roundDelta) ? opts.roundDelta : 0;
+  const originListenerSeq = ch.listenerSeq;
   const baseRev = ch.rev;
   const opId = nextOpId(ch);
   const issuedAt = Date.now();
   const stateRef = db.ref('users/' + uidVal + '/' + ch.path + '/state');
   const cmdRef   = db.ref('users/' + uidVal + '/' + ch.path + '/command');
   let abortReason = '';
-  let settled = false;
+  let finalized = false;
+
+  const finalizeCommittedOnce = function(snapVal, viaSource) {
+    if (finalized) return;
+    finalized = true;
+    clearTimeout(slowTimer);
+    clearTimeout(expireTimer);
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
+      updateConnBadge();
+      return;
+    }
+
+    _pendingWrites = Math.max(0, _pendingWrites - 1);
+    if (ch.uncertainOpId === opId) {
+      ch.uncertainOpId = '';
+      ch.uncertainLabel = '';
+    }
+    if (ch.inFlight && ch.inFlight.opId === opId) {
+      ch.inFlight = null;
+    }
+
+    _lastSyncError = '';
+    if (viaSource === 'ack' && snapVal !== undefined) {
+      applySnapshotToChannel(ch, snapVal, 'ack', originListenerSeq);
+    }
+    if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId) {
+      hideBanner();
+    }
+    updateControlsLock();
+    updateConnBadge();
+
+    if (opts.cmdMirror) {
+      try {
+        const p = cmdRef.set(opts.cmdMirror);
+        if (p && typeof p.catch === 'function') p.catch(function() {});
+      } catch (e) {}
+    }
+
+    addLog(opts.logType || 'custom', prefix + (opts.logDetail || ''));
+    if (typeof opts.onSuccess === 'function') opts.onSuccess();
+    drainChannelQueue(ch);
+  };
 
   ch.inFlight = {
     opId: opId,
     label: opts.label || opts.logType || 'CMD',
     expectedRound: expectedRound,
-    baseRev: baseRev
+    roundDelta: roundDelta,
+    baseRev: baseRev,
+    confirmViaSnapshot: function() {
+      finalizeCommittedOnce(undefined, 'snapshot');
+    }
   };
 
   _pendingWrites++;
   updateConnBadge();
 
   const slowTimer = setTimeout(function() {
-    if (settled || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
+    if (finalized || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
     showBanner('warn', 'ยังไม่ได้รับการยืนยันจาก Firebase (เครือข่ายอาจค้าง)...');
   }, WRITE_TIMEOUT_MS);
 
   const expireTimer = setTimeout(function() {
-    if (settled || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
-    // Extend grace window for queued commands waiting behind a delayed-ACK verification,
-    // rather than wiping a valid queued PAUSE whose START actually succeeded on server!
+    if (finalized || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
     for (let qi = 0; qi < ch.cmdQueue.length; qi++) {
       ch.cmdQueue[qi].verifiedWaitExtended = true;
     }
     if (isChannelOpConfirmed(ch, opId)) {
-      ch.uncertainOpId = '';
-      ch.uncertainLabel = '';
+      finalizeCommittedOnce(undefined, 'snapshot');
       return;
     }
     ch.uncertainOpId = opId;
@@ -1223,7 +1318,7 @@ function executeChannelTransaction(ch, opts) {
     showBanner('warn', 'ยังไม่ทราบผลของคำสั่ง "' + ch.uncertainLabel + '" (คำยืนยันล่าช้า) กำลังตรวจสอบสถานะจากเซิร์ฟเวอร์ก่อนให้กดซ้ำ');
     stateRef.once('value', function(s) {
       if (_sessionEpoch === epoch && _activeUid === uidVal) {
-        applySnapshotToChannel(ch, s.val(), 'once');
+        applySnapshotToChannel(ch, s.val(), 'once', originListenerSeq);
       }
     }, function() {});
   }, MAX_CMD_AGE_MS);
@@ -1232,6 +1327,7 @@ function executeChannelTransaction(ch, opts) {
   stateRef.transaction(function(current) {
     txAttempt++;
     abortReason = '';
+    if (finalized) return;
     if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
       abortReason = 'session_changed';
       return;
@@ -1266,14 +1362,22 @@ function executeChannelTransaction(ch, opts) {
     }
     return nextState;
   }, function(err, committed, snap) {
-    settled = true;
+    // Duplicate / late ACK after opId was already confirmed via once() or realtime listener -> exact no-op!
+    if (finalized) return;
     clearTimeout(slowTimer);
     clearTimeout(expireTimer);
     if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
+      finalized = true;
       updateConnBadge();
       return;
     }
 
+    if (committed && !err) {
+      finalizeCommittedOnce(snap ? snap.val() : undefined, 'ack');
+      return;
+    }
+
+    finalized = true;
     _pendingWrites = Math.max(0, _pendingWrites - 1);
     const wasUncertain = (ch.uncertainOpId === opId);
     if (ch.inFlight && ch.inFlight.opId === opId) {
@@ -1293,7 +1397,7 @@ function executeChannelTransaction(ch, opts) {
       addLog('err', prefix + 'ส่งล้มเหลว: ' + (opts.label || opts.logType || 'CMD'));
       stateRef.once('value', function(s) {
         if (_sessionEpoch === epoch && _activeUid === uidVal) {
-          applySnapshotToChannel(ch, s.val(), 'once');
+          applySnapshotToChannel(ch, s.val(), 'once', originListenerSeq);
         }
       }, function() {
         if (ch === fb) renderLive(); else renderLive2();
@@ -1301,48 +1405,25 @@ function executeChannelTransaction(ch, opts) {
       return;
     }
 
-    if (!committed) {
-      if (wasUncertain) {
-        ch.uncertainOpId = '';
-        ch.uncertainLabel = '';
-      }
-      if (snap) applySnapshotToChannel(ch, snap.val(), 'ack');
-      updateControlsLock();
-      updateConnBadge();
-      if (abortReason === 'round_mismatch' || abortReason === 'stale') {
-        dropQueuedChannelCommands(ch, 'สถานะรอบเวลาหรือการเชื่อมต่อเปลี่ยนไปแล้ว');
-        showBanner('warn', 'ยกเลิกคำสั่งเก่า เพราะสถานะรอบเวลาเปลี่ยนไปแล้ว');
-        addLog('err', prefix + 'ยกเลิกคำสั่งรอบเก่า: ' + (opts.label || opts.logType || 'CMD'));
-        return;
-      }
-      if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId && !_lastSyncError) {
-        hideBanner();
-      }
-      drainChannelQueue(ch);
-      return;
-    }
-
+    // !committed
     if (wasUncertain) {
       ch.uncertainOpId = '';
       ch.uncertainLabel = '';
     }
-    _lastSyncError = '';
-    if (snap) applySnapshotToChannel(ch, snap.val(), 'ack');
-    if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId) {
-      hideBanner();
-    }
+    if (snap) applySnapshotToChannel(ch, snap.val(), 'ack', originListenerSeq);
     updateControlsLock();
     updateConnBadge();
-
-    if (opts.cmdMirror) {
-      try {
-        const p = cmdRef.set(opts.cmdMirror);
-        if (p && typeof p.catch === 'function') p.catch(function() {});
-      } catch (e) {}
+    if (abortReason === 'round_mismatch' || abortReason === 'stale' || roundDelta !== 0) {
+      dropQueuedChannelCommands(ch, 'สถานะรอบเวลาหรือการเชื่อมต่อเปลี่ยนไปแล้ว');
+      showBanner('warn', 'ยกเลิกคำสั่งเก่า เพราะสถานะรอบเวลาเปลี่ยนไปแล้ว');
+      addLog('err', prefix + 'ยกเลิกคำสั่งรอบเก่า: ' + (opts.label || opts.logType || 'CMD'));
+      return;
     }
-
-    addLog(opts.logType || 'custom', prefix + (opts.logDetail || ''));
-    if (typeof opts.onSuccess === 'function') opts.onSuccess();
+    // Note: if cmd === 'start' was noop because timer was already running on expectedRound, roundDelta was 0 so queue continues cleanly;
+    // if stop/reset had roundDelta 1, stop/reset always commits whenever expectedRound matches!
+    if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId && !_lastSyncError) {
+      hideBanner();
+    }
     drainChannelQueue(ch);
   }, false);
 }
@@ -1368,6 +1449,7 @@ function runChannelCmd(ch, cmd, logType, logDetail) {
     logType: logType || cmd,
     logDetail: logDetail || '',
     cmdMirror: cmd,
+    roundDelta: (cmd === 'stop' || cmd === 'reset') ? 1 : 0,
     mutate: function(base, expectedRound, setAbort) {
       if (base.round !== expectedRound) {
         setAbort('round_mismatch');
@@ -1448,6 +1530,7 @@ function runChannelSet(ch, sec, chipEl, customDetail) {
     logType: 'set',
     logDetail: customDetail || hms(validSec),
     cmdMirror: 'set_' + validSec,
+    roundDelta: 1,
     onSuccess: function() {
       if (!ch.isSecond) {
         document.querySelectorAll('.pre-chip').forEach(function(b) { b.classList.remove('active'); });
@@ -1743,7 +1826,7 @@ function defaultShortcutsArray() {
 }
 
 function arrayToPagePayload(arr) {
-  const items = {};
+  const items = Object.create(null);
   const seenIds = new Set();
   arr.forEach(function(item, idx) {
     let baseId = (item && typeof item.id === 'string' && item.id.trim()) ? item.id.trim().slice(0, 56) : ('sc_' + idx);
@@ -1789,105 +1872,54 @@ function normalizeShortcut(raw, fallbackId, idx) {
   };
 }
 
-function extractShortcutsFromLegacyValue(legacyVal) {
+function parseShortcutsSnapshot(val) {
   const list = [];
   const seen = new Set();
-  function pushItem(item, fallbackKey, idx) {
-    const norm = normalizeShortcut(item, fallbackKey, idx);
-    if (!norm) return;
-    let finalId = norm.id;
-    let n = 2;
-    while (seen.has(finalId)) {
-      finalId = norm.id + '_' + n;
-      n++;
+  let sourceCount = 0;
+  let needsRepair = false;
+
+  function append(raw, fallbackKey, itemKey) {
+    // Firebase can represent missing array positions with null.
+    if (raw == null) return;
+    const index = sourceCount++;
+    const item = normalizeShortcut(raw, fallbackKey, index);
+    if (!item) {
+      needsRepair = true;
+      return;
     }
-    seen.add(finalId);
-    norm.id = finalId;
-    list.push(norm);
+    const originalId = item.id;
+    let suffix = 2;
+    while (seen.has(item.id)) item.id = originalId + '_' + suffix++;
+    seen.add(item.id);
+    if (itemKey !== undefined && item.id !== itemKey) needsRepair = true;
+    list.push(item);
   }
 
-  if (Array.isArray(legacyVal)) {
-    legacyVal.forEach(function(item, idx) {
-      pushItem(item, 'legacy_' + idx, idx);
-    });
-    return { found: list.length > 0, emptyConfirmed: false, list: list };
-  }
-  if (legacyVal && typeof legacyVal === 'object') {
-    const hasSeeded = !!(legacyVal._meta && legacyVal._meta.seeded === true);
-    if (legacyVal.items && typeof legacyVal.items === 'object') {
-      Object.keys(legacyVal.items).forEach(function(k, idx) {
-        pushItem(legacyVal.items[k], k, idx);
-      });
-    }
-    Object.keys(legacyVal).forEach(function(k, idx) {
-      if (k === '_meta' || k === 'items') return;
-      const v = legacyVal[k];
-      if (v && typeof v === 'object') {
-        pushItem(v, 'legacy_' + k, list.length + idx);
-      }
-    });
-    list.sort(function(a, b) {
-      if (a.order !== b.order) return a.order - b.order;
-      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
-    });
-    return {
-      found: list.length > 0,
-      emptyConfirmed: hasSeeded && list.length === 0,
-      list: list
-    };
-  }
-  return { found: false, emptyConfirmed: false, list: [] };
-}
-
-function parseShortcutsSnapshot(val) {
+  let kind = 'uninitialized';
   if (Array.isArray(val)) {
-    const ext = extractShortcutsFromLegacyValue(val);
-    return { kind: 'legacy_shape', list: ext.list };
-  }
-  if (val && typeof val === 'object') {
-    const hasSeeded = !!(val._meta && val._meta.seeded === true);
-    const list = [];
-    const seen = new Set();
-    let hasStrayLegacyKeys = false;
-
+    val.forEach(function(raw, idx) { append(raw, 'legacy_' + idx); });
+    kind = 'legacy_shape';
+  } else if (val && typeof val === 'object') {
     if (val.items && typeof val.items === 'object') {
-      Object.keys(val.items).forEach(function(k, idx) {
-        const norm = normalizeShortcut(val.items[k], k, idx);
-        if (norm && !seen.has(norm.id)) {
-          seen.add(norm.id);
-          list.push(norm);
-        }
-      });
+      Object.keys(val.items).forEach(function(key) { append(val.items[key], key, key); });
+      kind = 'structured';
+    } else if (val._meta && val._meta.seeded === true) {
+      kind = 'intentionally_empty';
     }
-    Object.keys(val).forEach(function(k, idx) {
-      if (k === '_meta' || k === 'items') return;
-      const v = val[k];
-      if (v && typeof v === 'object' && typeof v.label === 'string') {
-        hasStrayLegacyKeys = true;
-        const norm = normalizeShortcut(v, 'legacy_' + k, list.length + idx);
-        if (norm && !seen.has(norm.id)) {
-          seen.add(norm.id);
-          list.push(norm);
-        }
+    Object.keys(val).forEach(function(key) {
+      if (key === '_meta' || key === 'items') return;
+      if (val[key] && typeof val[key] === 'object') {
+        append(val[key], 'legacy_' + key);
+        needsRepair = true;
       }
     });
-
+    if (needsRepair) kind = 'mixed_shape';
     list.sort(function(a, b) {
       if (a.order !== b.order) return a.order - b.order;
       return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
     });
-
-    if (hasStrayLegacyKeys) {
-      return { kind: 'mixed_shape', list: list };
-    }
-    if (val.items && typeof val.items === 'object') {
-      return { kind: 'structured', list: list };
-    }
-    if (hasSeeded) {
-      return { kind: 'intentionally_empty', list: [] };
-    }
   }
-  return { kind: 'uninitialized', list: [] };
+  return { kind: kind, list: list, sourceCount: sourceCount };
 }
 
 function loadData() {
@@ -1977,12 +2009,12 @@ function loadPageShortcuts() {
       if (legRef) {
         legRef.once('value', function(legSnap) {
           if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
-          const ext = extractShortcutsFromLegacyValue(legSnap.val());
-          if (ext.found) {
+          const ext = parseShortcutsSnapshot(legSnap.val());
+          if (ext.sourceCount > 0) {
             shortcuts = ext.list;
             renderGrid();
-            seedFromList(ext.list, false, ext.list.length);
-          } else if (ext.emptyConfirmed) {
+            seedFromList(ext.list, false, ext.sourceCount);
+          } else if (ext.kind === 'intentionally_empty' || ext.kind === 'structured') {
             shortcuts = [];
             renderGrid();
             seedFromList([], true, 0);
@@ -2031,7 +2063,7 @@ function loadPageShortcuts() {
           }
           const cleanPayload = arrayToPagePayload(liveParsed.list);
           const actualLen = Object.keys(cleanPayload.items || {}).length;
-          if (actualLen !== liveParsed.list.length) {
+          if (actualLen !== liveParsed.sourceCount) {
             conflictDetected = true;
             return;
           }
