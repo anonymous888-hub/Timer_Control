@@ -704,6 +704,7 @@ const fb = {
   updatedAt: null,
   phase:     'ready',
   round:     0,
+  roundId:   '',
   rev:       0,
   listenerSeq: 0,
   versionResetSeq: 0,
@@ -731,6 +732,7 @@ const fb2 = {
   updatedAt: null,
   phase:     'ready',
   round:     0,
+  roundId:   '',
   rev:       0,
   listenerSeq: 0,
   versionResetSeq: 0,
@@ -893,6 +895,7 @@ function resetChannelObject(ch) {
   ch.updatedAt = null;
   ch.phase     = 'ready';
   ch.round     = 0;
+  ch.roundId   = '';
   ch.rev       = 0;
   ch.listenerSeq = 0;
   ch.versionResetSeq = 0;
@@ -932,6 +935,7 @@ function normalizeRawState(st, defaultSec) {
       updatedAt:   null,
       phase:       'ready',
       round:       0,
+      roundId:     '',
       rev:         0,
       hasVersionFields: false,
       lastOpId:    '',
@@ -944,8 +948,9 @@ function normalizeRawState(st, defaultSec) {
   const tLeft = Number.isFinite(st.timeLeft) ? clampTimerSec(st.timeLeft, defT) : defT;
   const isRunning = st.isRunning === true;
   const updatedAt = (Number.isFinite(st.updatedAt) && st.updatedAt > 0) ? st.updatedAt : null;
-  const hasVersionFields = Number.isInteger(st.round) || Number.isInteger(st.rev);
+  const hasVersionFields = Number.isInteger(st.round) || Number.isInteger(st.rev) || (typeof st.roundId === 'string' && st.roundId.length > 0);
   const round = (Number.isInteger(st.round) && st.round >= 0) ? st.round : 0;
+  const roundId = (typeof st.roundId === 'string') ? st.roundId.slice(0, 80) : '';
   const rev   = (Number.isInteger(st.rev) && st.rev >= 0) ? st.rev : 0;
   const lastOpId = (typeof st.lastOpId === 'string') ? st.lastOpId.slice(0, 80) : '';
   const recentOps = normalizeRecentOps(st.recentOps);
@@ -957,6 +962,7 @@ function normalizeRawState(st, defaultSec) {
     updatedAt:   updatedAt,
     phase:       phase,
     round:       round,
+    roundId:     roundId,
     rev:         rev,
     hasVersionFields: hasVersionFields,
     lastOpId:    lastOpId,
@@ -979,11 +985,12 @@ function isOlderSnapshotVersion(ch, norm, source, originListenerSeq) {
   if (typeof originListenerSeq === 'number' && originListenerSeq < ch.listenerSeq) {
     if (!ch.hasVersionOnServer) return true;
     if (norm.round < ch.round) return true;
-    if (norm.round === ch.round && norm.rev <= ch.rev) return true;
+    if (norm.round === ch.round && (norm.roundId !== ch.roundId || norm.rev <= ch.rev)) return true;
   }
   if (ch.hasVersionOnServer) {
     if (norm.round < ch.round) return true;
-    if (norm.round === ch.round && norm.rev < ch.rev) return true;
+    if (norm.round === ch.round && ch.roundId && norm.roundId !== ch.roundId) return true;
+    if (norm.round === ch.round && norm.roundId === ch.roundId && norm.rev < ch.rev) return true;
   }
   return false;
 }
@@ -1012,7 +1019,11 @@ function applySnapshotToChannel(ch, rawVal, source, originListenerSeq) {
     ch.listenerSeq++;
     // A legacy write or reset starts a new history. Revisions from before
     // that point remain incomparable even after versioned writers resume.
-    if (!norm.hasVersionFields || norm.round < ch.round || norm.rev < ch.rev) {
+    if (
+      !norm.hasVersionFields ||
+      norm.round < ch.round ||
+      (norm.round === ch.round && ((ch.roundId && norm.roundId !== ch.roundId) || norm.rev < ch.rev))
+    ) {
       ch.versionResetSeq = ch.listenerSeq;
     }
   }
@@ -1025,6 +1036,7 @@ function applySnapshotToChannel(ch, rawVal, source, originListenerSeq) {
   ch.updatedAt = norm.updatedAt;
   ch.phase     = norm.phase;
   ch.round     = norm.round;
+  ch.roundId   = norm.roundId;
   ch.rev       = norm.rev;
   ch.hasVersionOnServer = norm.hasVersionFields;
   ch.lastOpId  = norm.lastOpId;
@@ -1137,15 +1149,27 @@ function dropQueuedChannelCommands(ch, reasonText) {
   addLog('err', prefix + 'ยกเลิกคิว (' + names + '): ' + reasonText);
 }
 
-function projectedNextRoundForQueue(ch) {
+function projectedTargetForQueue(ch) {
   if (ch.cmdQueue && ch.cmdQueue.length > 0) {
     const tail = ch.cmdQueue[ch.cmdQueue.length - 1];
-    return tail.enqueuedRound + (tail.roundDelta || 0);
+    return {
+      round: tail.enqueuedRound + (tail.roundDelta || 0),
+      roundId: tail.resultantRoundId,
+      versionResetSeq: tail.enqueuedVersionResetSeq
+    };
   }
   if (ch.inFlight && Number.isInteger(ch.inFlight.expectedRound)) {
-    return ch.inFlight.expectedRound + (ch.inFlight.roundDelta || 0);
+    return {
+      round: ch.inFlight.expectedRound + (ch.inFlight.roundDelta || 0),
+      roundId: ch.inFlight.resultantRoundId,
+      versionResetSeq: ch.inFlight.versionResetSeq
+    };
   }
-  return ch.round;
+  return {
+    round: ch.round,
+    roundId: ch.roundId,
+    versionResetSeq: ch.versionResetSeq
+  };
 }
 
 function enqueueChannelTransaction(ch, opts) {
@@ -1167,12 +1191,22 @@ function enqueueChannelTransaction(ch, opts) {
   }
 
   const roundDelta = Number.isInteger(opts.roundDelta) ? opts.roundDelta : 0;
-  const targetRound = ch.inFlight ? projectedNextRoundForQueue(ch) : ch.round;
+  const opId = nextOpId(ch);
+  const target = ch.inFlight ? projectedTargetForQueue(ch) : {
+    round: ch.round,
+    roundId: ch.roundId,
+    versionResetSeq: ch.versionResetSeq
+  };
+  const resultantRoundId = roundDelta > 0 ? opId : target.roundId;
   const stampedOpts = Object.assign({}, opts, {
+    opId: opId,
     roundDelta: roundDelta,
     enqueuedAt: Date.now(),
     enqueuedConnEpoch: _connEpoch,
-    enqueuedRound: targetRound
+    enqueuedVersionResetSeq: target.versionResetSeq,
+    enqueuedRound: target.round,
+    enqueuedRoundId: target.roundId,
+    resultantRoundId: resultantRoundId
   });
 
   if (ch.inFlight) {
@@ -1209,7 +1243,12 @@ function drainChannelQueue(ch) {
       addLog('err', prefix + 'ยกเลิกคิวหลังเน็ตหลุด: ' + cmdName);
       continue;
     }
-    if (nextOpts.enqueuedRound !== ch.round) {
+    if (nextOpts.enqueuedVersionResetSeq !== ch.versionResetSeq) {
+      showBanner('warn', 'ยกเลิกคำสั่งในคิว "' + cmdName + '" เพราะประวัติรอบเวลาถูกรีเซ็ตไปแล้ว');
+      addLog('err', prefix + 'ยกเลิกคิวประวัติเก่า: ' + cmdName);
+      continue;
+    }
+    if (nextOpts.enqueuedRound !== ch.round || nextOpts.enqueuedRoundId !== ch.roundId) {
       showBanner('warn', 'ยกเลิกคำสั่งในคิว "' + cmdName + '" เพราะรอบเวลาเปลี่ยนไปแล้ว');
       addLog('err', prefix + 'ยกเลิกคิวรอบเก่า: ' + cmdName);
       continue;
@@ -1231,11 +1270,14 @@ function executeChannelTransaction(ch, opts) {
   const uidVal = _activeUid;
   const epoch = _sessionEpoch;
   const issuedConnEpoch = Number.isInteger(opts.enqueuedConnEpoch) ? opts.enqueuedConnEpoch : _connEpoch;
+  const issuedVersionResetSeq = Number.isInteger(opts.enqueuedVersionResetSeq) ? opts.enqueuedVersionResetSeq : ch.versionResetSeq;
   const expectedRound = Number.isInteger(opts.enqueuedRound) ? opts.enqueuedRound : ch.round;
+  const expectedRoundId = (typeof opts.enqueuedRoundId === 'string') ? opts.enqueuedRoundId : ch.roundId;
   const roundDelta = Number.isInteger(opts.roundDelta) ? opts.roundDelta : 0;
   const originListenerSeq = ch.listenerSeq;
   const baseRev = ch.rev;
-  const opId = nextOpId(ch);
+  const opId = opts.opId || nextOpId(ch);
+  const resultantRoundId = (typeof opts.resultantRoundId === 'string') ? opts.resultantRoundId : (roundDelta > 0 ? opId : expectedRoundId);
   const issuedAt = Date.now();
   const stateRef = db.ref('users/' + uidVal + '/' + ch.path + '/state');
   const cmdRef   = db.ref('users/' + uidVal + '/' + ch.path + '/command');
@@ -1262,7 +1304,12 @@ function executeChannelTransaction(ch, opts) {
     }
 
     _lastSyncError = '';
+    let supersededAck = (ch.versionResetSeq !== issuedVersionResetSeq);
     if (viaSource === 'ack' && snapVal !== undefined) {
+      const ackNorm = normalizeRawState(snapVal, ch.defaultSec);
+      if (isOlderSnapshotVersion(ch, ackNorm, 'ack', originListenerSeq)) {
+        supersededAck = true;
+      }
       applySnapshotToChannel(ch, snapVal, 'ack', originListenerSeq);
     }
     if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId) {
@@ -1271,7 +1318,7 @@ function executeChannelTransaction(ch, opts) {
     updateControlsLock();
     updateConnBadge();
 
-    if (opts.cmdMirror) {
+    if (opts.cmdMirror && !supersededAck) {
       try {
         const p = cmdRef.set(opts.cmdMirror);
         if (p && typeof p.catch === 'function') p.catch(function() {});
@@ -1287,6 +1334,9 @@ function executeChannelTransaction(ch, opts) {
     opId: opId,
     label: opts.label || opts.logType || 'CMD',
     expectedRound: expectedRound,
+    expectedRoundId: expectedRoundId,
+    resultantRoundId: resultantRoundId,
+    versionResetSeq: issuedVersionResetSeq,
     roundDelta: roundDelta,
     baseRev: baseRev,
     confirmViaSnapshot: function() {
@@ -1337,8 +1387,12 @@ function executeChannelTransaction(ch, opts) {
       abortReason = 'stale';
       return;
     }
+    if (ch.versionResetSeq !== issuedVersionResetSeq) {
+      abortReason = 'round_mismatch';
+      return;
+    }
     let base;
-    if ((current === null || current === undefined) && txAttempt === 1 && expectedRound > 0) {
+    if ((current === null || current === undefined) && txAttempt === 1 && (expectedRound > 0 || expectedRoundId !== '')) {
       base = {
         defaultTime: ch.defT,
         timeLeft:    ch.timeLeft,
@@ -1346,6 +1400,7 @@ function executeChannelTransaction(ch, opts) {
         updatedAt:   ch.updatedAt,
         phase:       ch.phase,
         round:       ch.round,
+        roundId:     ch.roundId,
         rev:         ch.rev,
         lastOpId:    ch.lastOpId,
         recentOps:   ch.recentOps
@@ -1353,10 +1408,15 @@ function executeChannelTransaction(ch, opts) {
     } else {
       base = normalizeRawState(current, ch.defaultSec);
     }
+    if (base.round !== expectedRound || base.roundId !== expectedRoundId) {
+      abortReason = 'round_mismatch';
+      return;
+    }
     const nextState = opts.mutate(base, expectedRound, function(reason) {
       abortReason = reason;
     });
     if (nextState && typeof nextState === 'object') {
+      nextState.roundId = (nextState.round > base.round) ? resultantRoundId : base.roundId;
       nextState.lastOpId = opId;
       nextState.recentOps = appendRecentOp(base.recentOps, opId);
     }
