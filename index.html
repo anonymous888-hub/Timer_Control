@@ -2021,8 +2021,13 @@ function loadPageShortcuts() {
   _legacyPageRef = legRef;
   let migrationInFlight = false;
 
+  function isCurrentLoad() {
+    return _pageRef === ref && _sessionEpoch === epoch &&
+      _activeUid === uidVal && currentPage === pageNum;
+  }
+
   const onVal = function(snap) {
-    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+    if (!isCurrentLoad()) return;
     const raw = snap.val();
     const parsed = parseShortcutsSnapshot(raw);
 
@@ -2044,7 +2049,7 @@ function loadPageShortcuts() {
       migrationInFlight = true;
 
       const seedFromList = function(sourceList, isIntentionalEmpty, expectedCount) {
-        if (_pageRef !== ref || _shortcutsWritable) {
+        if (!isCurrentLoad() || _shortcutsWritable) {
           migrationInFlight = false;
           return;
         }
@@ -2071,7 +2076,7 @@ function loadPageShortcuts() {
           return targetPayload;
         }, function(txErr) {
           migrationInFlight = false;
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           if (txErr) {
             _shortcutsHydrated = true;
             _shortcutsWritable = false;
@@ -2085,7 +2090,7 @@ function loadPageShortcuts() {
 
       if (legRef) {
         legRef.once('value', function(legSnap) {
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           const ext = parseShortcutsSnapshot(legSnap.val());
           if (ext.sourceCount > 0) {
             seedFromList(ext.list, false, ext.sourceCount);
@@ -2097,7 +2102,7 @@ function loadPageShortcuts() {
           }
         }, function(legErr) {
           migrationInFlight = false;
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           _shortcutsHydrated = true;
           _shortcutsWritable = false;
           _lastSyncError = String((legErr && (legErr.code || legErr.message)) || 'LEGACY_READ_ERR');
@@ -2141,7 +2146,7 @@ function loadPageShortcuts() {
           return cleanPayload;
         }, function(txErr, committed, txSnap) {
           migrationInFlight = false;
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           if (txErr) {
             _shortcutsWritable = false;
             _lastSyncError = String(txErr.code || txErr.message || 'MIGRATE_WRITE_ERR');
@@ -2183,7 +2188,7 @@ function loadPageShortcuts() {
   };
 
   const onErr = function(err) {
-    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+    if (!isCurrentLoad()) return;
     _shortcutsWritable = false;
     _lastSyncError = (err && err.code) ? String(err.code) : 'SHORTCUT_READ_ERR';
     updateControlsLock();
