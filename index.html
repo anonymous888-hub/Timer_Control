@@ -40,7 +40,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .fb-pill{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.2em;color:var(--muted);}
 .dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.18);}
 .dot.live{background:var(--green);box-shadow:0 0 5px var(--green);}
-.dot.dead{background:var(--red);box-shadow:0 0 5px var(--red);}
+.dot.pending{background:var(--yellow);box-shadow:0 0 6px var(--yellow);animation:py .9s ease-in-out infinite;}
+.dot.dead{background:var(--red);box-shadow:0 0 6px var(--red);animation:pr .8s ease-in-out infinite;}
+#fbLabel.warn{color:var(--yellow);}
+#fbLabel.err{color:var(--red);font-weight:700;}
 .uchip{display:flex;align-items:center;gap:7px;}
 #uAvatar{width:24px;height:24px;border-radius:50%;border:1px solid var(--border);display:none;}
 #uName{font-size:12px;letter-spacing:.1em;color:var(--muted);}
@@ -56,8 +59,18 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
   margin-bottom:12px;display:flex;align-items:center;gap:7px;}
 .stitle::after{content:'';flex:1;height:1px;background:var(--border);}
 
+.sync-banner{display:none;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 11px;margin-bottom:14px;border-radius:8px;font-size:11px;line-height:1.4;letter-spacing:.05em;}
+.sync-banner.show{display:flex;}
+.sync-banner.warn{background:rgba(255,215,0,.09);border:1px solid rgba(255,215,0,.35);color:var(--yellow);}
+.sync-banner.err{background:rgba(255,68,68,.12);border:1px solid rgba(255,68,68,.45);color:#ff8080;}
+.sync-close{background:transparent;border:none;color:inherit;font-size:14px;cursor:pointer;padding:0 4px;opacity:.75;}
+.sync-close:hover{opacity:1;}
+
+.is-locked{opacity:.45;pointer-events:none;user-select:none;}
+
 .live-mini{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px 14px;margin-bottom:18px;text-align:center;}
-#liveTime{font-family:'Bebas Neue',sans-serif;font-size:72px;line-height:1;color:var(--text);letter-spacing:.03em;transition:color .4s;}
+#liveTime{font-family:'Bebas Neue',sans-serif;font-size:72px;line-height:1;color:var(--text);letter-spacing:.03em;font-variant-numeric:tabular-nums;transition:color .4s;}
 #liveTime.warning{color:var(--yellow);animation:py 1s ease-in-out infinite;}
 #liveTime.critical{color:var(--red);animation:pr .6s ease-in-out infinite;}
 @keyframes py{0%,100%{opacity:1}50%{opacity:.7}}
@@ -66,7 +79,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .prog-track{width:100%;height:2px;background:rgba(255,255,255,.06);border-radius:2px;overflow:hidden;margin-top:10px;}
 .prog-fill{height:100%;background:var(--accent);transform-origin:left;transition:transform 1s linear,background .5s;}
 
-/* ═══ เวลาพรีเซนต์รวม — การ์ดควบคุมตัวจับเวลาที่สอง แยกอิสระจากตัวหลัก ═══ */
+/* เวลาพรีเซนต์รวม */
 .live-mini2{background:var(--card);border:1px solid rgba(255,128,171,.16);border-radius:12px;padding:14px 12px;margin-bottom:12px;text-align:center;}
 #liveTime2{font-family:'Bebas Neue',sans-serif;font-size:44px;line-height:1;color:var(--pink);letter-spacing:.03em;font-variant-numeric:tabular-nums;transition:color .4s;}
 #liveTime2.warning{color:var(--yellow);animation:py 1s ease-in-out infinite;}
@@ -115,6 +128,11 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .adj-p{color:var(--accent);}.adj-p:hover{border-color:var(--accent);background:rgba(126,232,250,.07);}
 .adj-m{color:var(--pink);} .adj-m:hover{border-color:var(--pink);  background:rgba(255,128,171,.07);}
 
+.t2-quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:18px;}
+.t2-chip{background:var(--card);border:1px solid var(--border);border-radius:7px;
+  padding:7px 4px;font-size:12px;text-align:center;cursor:pointer;transition:all .14s;color:var(--muted);}
+.t2-chip:hover{border-color:var(--pink);color:var(--pink);}
+
 .log-list{max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;}
 .log-list::-webkit-scrollbar{width:3px;}
 .log-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.07);}
@@ -125,22 +143,26 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .li-reset{border-left-color:var(--accent);}.li-stop{border-left-color:var(--red);}
 .li-set{border-left-color:var(--pink);}.li-add{border-left-color:#7ee8fa;}
 .li-sub{border-left-color:#ff80ab;}.li-custom{border-left-color:var(--purple);}
-.lt{color:var(--muted);flex-shrink:0;font-size:11px;}.lm{color:var(--text);flex:1;}
+.li-err{border-left-color:var(--red);background:rgba(255,68,68,.07);}
+.lt{color:var(--muted);flex-shrink:0;font-size:11px;}.lm{color:var(--text);flex:1;word-break:break-word;}
+.ld{color:var(--muted);}
 
 .main{overflow-y:auto;padding:22px 24px 60px;}
 .main::-webkit-scrollbar{width:5px;}
 .main::-webkit-scrollbar-thumb{background:rgba(255,255,255,.06);}
 
 .sc-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
-.sc-topbar-l{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.sc-topbar-l{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
 .sc-page-title{font-family:'Kanit',sans-serif;font-weight:700;font-size:22px;letter-spacing:.04em;}
-.grid-sz{display:flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.18em;color:var(--muted);}
-.gs{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:transparent;
+.grid-sz{display:flex;align-items:center;gap:5px;font-size:12px;letter-spacing:.18em;color:var(--muted);}
+.gs,.ps{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:transparent;
   color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:12px;cursor:pointer;transition:all .14s;
   display:flex;align-items:center;justify-content:center;}
 .gs:hover{border-color:var(--accent);color:var(--accent);}
 .gs.on{border-color:var(--accent);color:var(--accent);background:rgba(126,232,250,.1);}
-.sc-topbar-r{display:flex;gap:8px;}
+.ps:hover{border-color:var(--pink);color:var(--pink);}
+.ps.on{border-color:var(--pink);color:var(--pink);background:rgba(255,128,171,.12);}
+.sc-topbar-r{display:flex;gap:8px;flex-wrap:wrap;}
 .tb-btn{background:transparent;border:1px solid var(--border);border-radius:8px;padding:8px 16px;
   font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:.18em;text-transform:uppercase;
   color:var(--muted);cursor:pointer;transition:all .18s;}
@@ -148,8 +170,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .tb-btn.on{border-color:var(--yellow);color:var(--yellow);background:rgba(255,215,0,.07);}
 .tb-btn.add{border-color:rgba(126,232,250,.3);color:var(--accent);background:rgba(126,232,250,.07);}
 .tb-btn.add:hover{background:rgba(126,232,250,.15);}
+.tb-btn.seed{display:none;border-color:rgba(255,128,171,.3);color:var(--pink);}
+.tb-btn.seed.show{display:inline-block;}
 
-.cg{display:grid;gap:10px;grid-template-columns:repeat(var(--cols,4),1fr);}
+.cg{--max-cols:6;display:grid;gap:10px;grid-template-columns:repeat(min(var(--cols,6),var(--max-cols,6)),1fr);}
 
 .sc-btn{
   position:relative;aspect-ratio:1/1;
@@ -186,7 +210,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .ov-edit:hover{background:rgba(126,232,250,.28);}
 .ov-del{background:rgba(255,68,68,.13);border-color:rgba(255,68,68,.35);color:var(--red);}
 .ov-del:hover{background:rgba(255,68,68,.28);}
-.ov-name{font-size:8px;letter-spacing:.18em;color:rgba(255,255,255,.28);text-transform:uppercase;}
+.ov-name{font-size:8px;letter-spacing:.18em;color:rgba(255,255,255,.28);text-transform:uppercase;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
 .sc-add{aspect-ratio:1/1;border-radius:10px;border:1.5px dashed rgba(255,255,255,.1);
   background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -220,6 +244,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
   border-radius:8px;color:var(--text);font-family:'Share Tech Mono',monospace;
   font-size:16px;padding:13px 16px;outline:none;transition:border-color .18s;}
 .finput:focus{border-color:var(--accent);}
+.m-err{font-size:12px;color:#ff8080;min-height:18px;margin-top:6px;letter-spacing:.05em;}
 
 .cmd-pills{display:flex;flex-wrap:wrap;gap:7px;}
 .cpill{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:20px;
@@ -247,7 +272,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 .sw{width:34px;height:34px;border-radius:8px;border:2px solid transparent;cursor:pointer;transition:all .13s;}
 .sw:hover{transform:scale(1.18);}
 .sw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.22);}
-.modal-acts{display:flex;gap:8px;margin-top:20px;}
+.modal-acts{display:flex;gap:8px;margin-top:14px;}
 .m-save{flex:1;padding:11px;background:rgba(126,232,250,.1);border:1px solid rgba(126,232,250,.4);
   border-radius:8px;color:var(--accent);font-family:'Share Tech Mono',monospace;
   font-size:11px;letter-spacing:.25em;text-transform:uppercase;cursor:pointer;transition:all .17s;}
@@ -260,7 +285,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 #loginScreen{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center;}
 .lb{position:absolute;width:500px;height:250px;border-radius:50%;filter:blur(110px);opacity:.1;background:#7ee8fa;pointer-events:none;}
 .lc{position:relative;text-align:center;width:460px;max-width:94vw;}
-.lm{margin:0 auto 20px;width:100px;height:100px;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 0 12px rgba(126,232,250,.45));}
+.lm-box{margin:0 auto 20px;width:100px;height:100px;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 0 12px rgba(126,232,250,.45));}
 .ltitle{font-family:'Kanit',sans-serif;font-weight:700;font-size:clamp(30px,6vw,48px);letter-spacing:.08em;
   background:linear-gradient(90deg,#7ee8fa,#ff80ab);
   -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:3px;}
@@ -275,17 +300,18 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
   border:1px solid rgba(126,232,250,.4);border-radius:12px;color:var(--accent);
   font-family:'Share Tech Mono',monospace;font-size:16px;letter-spacing:.28em;
   text-transform:uppercase;cursor:pointer;transition:all .2s;}
-.auth-btn:hover{background:rgba(126,232,250,.2);box-shadow:0 0 14px rgba(126,232,250,.15);}
-.auth-btn:active{transform:scale(.98);}
+.auth-btn:hover:not(:disabled){background:rgba(126,232,250,.2);box-shadow:0 0 14px rgba(126,232,250,.15);}
+.auth-btn:active:not(:disabled){transform:scale(.98);}
+.auth-btn:disabled{opacity:.5;cursor:wait;}
 #loginErr{font-size:14px;letter-spacing:.12em;color:rgba(255,80,80,.8);min-height:20px;margin-top:12px;}
 
 @media(max-width:768px){
   .shell{grid-template-columns:1fr;grid-template-rows:60px auto 1fr;}
   .sidebar{border-right:none;border-bottom:1px solid var(--border);}
-  .cg{--cols:4 !important;}
+  .cg{--max-cols:4;}
 }
-@media(max-width:500px){.cg{--cols:3 !important;}}
-@media(max-width:380px){.cg{--cols:2 !important;}}
+@media(max-width:500px){.cg{--max-cols:3;}}
+@media(max-width:380px){.cg{--max-cols:2;}}
 </style>
 </head>
 <body>
@@ -295,7 +321,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
 <div id="loginScreen">
   <div class="lb"></div>
   <div class="lc">
-    <div class="lm">
+    <div class="lm-box">
       <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
         <ellipse cx="50" cy="63" rx="27" ry="23" fill="#7ee8fa" opacity=".85"/>
         <circle cx="50" cy="39" r="25" fill="#ffe0b2"/>
@@ -318,11 +344,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
     <div class="ltitle">Timer by Kaekung</div>
     <div class="lsub">Controller Panel</div>
     <div class="auth-form">
-      <input class="auth-inp" id="logEmail" type="email" placeholder="Email" autocomplete="email">
-      <input class="auth-inp" id="logPass"  type="password" placeholder="Password" autocomplete="current-password"
-        onkeydown="if(event.key==='Enter')loginEmail()">
+      <input class="auth-inp" id="logEmail" type="email" placeholder="Email" autocomplete="off" spellcheck="false">
+      <input class="auth-inp" id="logPass"  type="password" placeholder="Password" autocomplete="off">
     </div>
-    <button class="auth-btn" onclick="loginEmail()">SIGN IN</button>
+    <button class="auth-btn" id="loginBtn" type="button">SIGN IN</button>
     <div id="loginErr"></div>
   </div>
 </div>
@@ -356,93 +381,115 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
     <div class="topbar-r">
       <div class="fb-pill"><div class="dot" id="fbDot"></div><span id="fbLabel">—</span></div>
       <div class="uchip">
-        <img id="uAvatar" src="" alt="">
+        <img id="uAvatar" alt="">
         <span id="uName">—</span>
-        <button class="btn-xs" onclick="doLogout()">OUT</button>
+        <button class="btn-xs" id="logoutBtn" type="button">OUT</button>
       </div>
     </div>
   </div>
 
   <!-- SIDEBAR -->
   <div class="sidebar">
+    <div class="sync-banner" id="syncBanner">
+      <span id="syncBannerMsg"></span>
+      <button class="sync-close" id="syncBannerClose" type="button">✕</button>
+    </div>
+
     <div class="stitle">Live</div>
     <div class="live-mini">
-      <div id="liveTime">00:00</div>
+      <div id="liveTime">05:00</div>
       <div class="live-sub" id="liveStatus">— READY —</div>
       <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
     </div>
 
-    <div class="stitle">ควบคุม</div>
-    <div class="ctrl-grid">
-      <button class="ctrl-btn c-start" onclick="sendCmd('start')">▶ START</button>
-      <button class="ctrl-btn c-pause" onclick="sendCmd('pause')">⏸ PAUSE</button>
-      <button class="ctrl-btn c-reset" onclick="sendCmd('reset')">↺ RESET</button>
-      <button class="ctrl-btn c-stop"  onclick="sendCmd('stop')">■ STOP</button>
-    </div>
+    <div id="t1ControlsWrap">
+      <div class="stitle">ควบคุม</div>
+      <div class="ctrl-grid">
+        <button class="ctrl-btn c-start" type="button" onclick="sendCmd('start')">▶ START</button>
+        <button class="ctrl-btn c-pause" type="button" onclick="sendCmd('pause')">⏸ PAUSE</button>
+        <button class="ctrl-btn c-reset" type="button" onclick="sendCmd('reset')">↺ RESET</button>
+        <button class="ctrl-btn c-stop"  type="button" onclick="sendCmd('stop')">■ STOP</button>
+      </div>
 
-    <div class="stitle">ตั้งเวลา</div>
-    <div class="set-row">
-      <input class="t-inp" id="tHH" type="number" min="0" max="23" placeholder="00" value="0">
-      <span class="t-colon">:</span>
-      <input class="t-inp" id="tMM" type="number" min="0" max="59" placeholder="05" value="5">
-      <span class="t-colon">:</span>
-      <input class="t-inp" id="tSS" type="number" min="0" max="59" placeholder="00" value="0">
-      <button class="set-go" onclick="applyCustomTime()">SET</button>
-    </div>
-    <div class="preset-wrap">
-      <div class="pre-chip" onclick="setPreset(60,this)">1m</div>
-      <div class="pre-chip" onclick="setPreset(180,this)">3m</div>
-      <div class="pre-chip" onclick="setPreset(300,this)">5m</div>
-      <div class="pre-chip" onclick="setPreset(600,this)">10m</div>
-      <div class="pre-chip" onclick="setPreset(900,this)">15m</div>
-      <div class="pre-chip" onclick="setPreset(1200,this)">20m</div>
-      <div class="pre-chip" onclick="setPreset(1800,this)">30m</div>
-      <div class="pre-chip" onclick="setPreset(3600,this)">1h</div>
-    </div>
+      <div class="stitle">ตั้งเวลา</div>
+      <div class="set-row">
+        <input class="t-inp" id="tHH" type="number" min="0" max="23" placeholder="00" value="0">
+        <span class="t-colon">:</span>
+        <input class="t-inp" id="tMM" type="number" min="0" max="59" placeholder="05" value="5">
+        <span class="t-colon">:</span>
+        <input class="t-inp" id="tSS" type="number" min="0" max="59" placeholder="00" value="0">
+        <button class="set-go" type="button" onclick="applyCustomTime()">SET</button>
+      </div>
+      <div class="preset-wrap">
+        <div class="pre-chip" onclick="setPreset(60,this)">1m</div>
+        <div class="pre-chip" onclick="setPreset(180,this)">3m</div>
+        <div class="pre-chip" onclick="setPreset(300,this)">5m</div>
+        <div class="pre-chip" onclick="setPreset(600,this)">10m</div>
+        <div class="pre-chip" onclick="setPreset(900,this)">15m</div>
+        <div class="pre-chip" onclick="setPreset(1200,this)">20m</div>
+        <div class="pre-chip" onclick="setPreset(1800,this)">30m</div>
+        <div class="pre-chip" onclick="setPreset(3600,this)">1h</div>
+      </div>
 
-    <div class="stitle">ปรับเวลา</div>
-    <div class="adj-wrap">
-      <div class="adj-chip adj-p" onclick="adjustTime(30)">＋30s</div>
-      <div class="adj-chip adj-p" onclick="adjustTime(60)">＋1m</div>
-      <div class="adj-chip adj-p" onclick="adjustTime(300)">＋5m</div>
-      <div class="adj-chip adj-p" onclick="adjustTime(600)">＋10m</div>
-      <div class="adj-chip adj-m" onclick="adjustTime(-30)">－30s</div>
-      <div class="adj-chip adj-m" onclick="adjustTime(-60)">－1m</div>
-      <div class="adj-chip adj-m" onclick="adjustTime(-300)">－5m</div>
-      <div class="adj-chip adj-m" onclick="adjustTime(-600)">－10m</div>
+      <div class="stitle">ปรับเวลา</div>
+      <div class="adj-wrap">
+        <div class="adj-chip adj-p" onclick="adjustTime(30)">＋30s</div>
+        <div class="adj-chip adj-p" onclick="adjustTime(60)">＋1m</div>
+        <div class="adj-chip adj-p" onclick="adjustTime(300)">＋5m</div>
+        <div class="adj-chip adj-p" onclick="adjustTime(600)">＋10m</div>
+        <div class="adj-chip adj-m" onclick="adjustTime(-30)">－30s</div>
+        <div class="adj-chip adj-m" onclick="adjustTime(-60)">－1m</div>
+        <div class="adj-chip adj-m" onclick="adjustTime(-300)">－5m</div>
+        <div class="adj-chip adj-m" onclick="adjustTime(-600)">－10m</div>
+      </div>
     </div>
 
     <div class="stitle">เวลาพรีเซนต์รวม (แยกอิสระ)</div>
     <div class="live-mini2">
-      <div id="liveTime2">00:00</div>
+      <div id="liveTime2">10:00</div>
       <div class="live-sub2" id="liveStatus2">— READY —</div>
     </div>
-    <div class="ctrl-grid2">
-      <button class="ctrl-btn2 c-start" onclick="sendCmd2('start')">▶ START</button>
-      <button class="ctrl-btn2 c-pause" onclick="sendCmd2('pause')">⏸ PAUSE</button>
-      <button class="ctrl-btn2 c-reset" onclick="sendCmd2('reset')">↺ RESET</button>
-      <button class="ctrl-btn2 c-stop"  onclick="sendCmd2('stop')">■ STOP</button>
-    </div>
-    <div class="set-row" style="margin-bottom:18px;">
-      <input class="t-inp" id="t2HH" type="number" min="0" max="23" placeholder="00" value="0">
-      <span class="t-colon">:</span>
-      <input class="t-inp" id="t2MM" type="number" min="0" max="59" placeholder="10" value="10">
-      <span class="t-colon">:</span>
-      <input class="t-inp" id="t2SS" type="number" min="0" max="59" placeholder="00" value="0">
-      <button class="set-go" onclick="applyCustomTime2()">SET</button>
+    <div id="t2ControlsWrap">
+      <div class="ctrl-grid2">
+        <button class="ctrl-btn2 c-start" type="button" onclick="sendCmd2('start')">▶ START</button>
+        <button class="ctrl-btn2 c-pause" type="button" onclick="sendCmd2('pause')">⏸ PAUSE</button>
+        <button class="ctrl-btn2 c-reset" type="button" onclick="sendCmd2('reset')">↺ RESET</button>
+        <button class="ctrl-btn2 c-stop"  type="button" onclick="sendCmd2('stop')">■ STOP</button>
+      </div>
+      <div class="set-row">
+        <input class="t-inp" id="t2HH" type="number" min="0" max="23" placeholder="00" value="0">
+        <span class="t-colon">:</span>
+        <input class="t-inp" id="t2MM" type="number" min="0" max="59" placeholder="10" value="10">
+        <span class="t-colon">:</span>
+        <input class="t-inp" id="t2SS" type="number" min="0" max="59" placeholder="00" value="0">
+        <button class="set-go" type="button" onclick="applyCustomTime2()">SET</button>
+      </div>
+      <div class="t2-quick">
+        <div class="t2-chip" onclick="setPreset2(300)">5m</div>
+        <div class="t2-chip" onclick="setPreset2(600)">10m</div>
+        <div class="t2-chip" onclick="adjustTime2(60)">＋1m</div>
+        <div class="t2-chip" onclick="adjustTime2(-60)">－1m</div>
+      </div>
     </div>
 
     <div class="stitle">Log</div>
-    <div class="log-list" id="logList">
-      <div class="log-item" style="justify-content:center;color:var(--muted);font-size:9px;">— waiting —</div>
-    </div>
+    <div class="log-list" id="logList"></div>
   </div>
 
   <!-- MAIN -->
-  <div class="main">
+  <div class="main" id="shortcutsWrap">
     <div class="sc-topbar">
       <div class="sc-topbar-l">
         <div class="sc-page-title">My Shortcuts</div>
+        <div class="grid-sz">
+          PAGE:
+          <div class="ps on" onclick="setShortcutPage(1)" data-p="1">1</div>
+          <div class="ps" onclick="setShortcutPage(2)" data-p="2">2</div>
+          <div class="ps" onclick="setShortcutPage(3)" data-p="3">3</div>
+          <div class="ps" onclick="setShortcutPage(4)" data-p="4">4</div>
+          <div class="ps" onclick="setShortcutPage(5)" data-p="5">5</div>
+          <div class="ps" onclick="setShortcutPage(6)" data-p="6">6</div>
+        </div>
         <div class="grid-sz">
           COLS:
           <div class="gs" onclick="setGridCols(1)" data-c="1">1</div>
@@ -454,8 +501,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
         </div>
       </div>
       <div class="sc-topbar-r">
-        <button class="tb-btn" id="editBtn" onclick="toggleEditMode()">✏ EDIT</button>
-        <button class="tb-btn add" onclick="openModal(null)">＋ ADD</button>
+        <button class="tb-btn seed" id="seedBtn" type="button" onclick="resetPageDefaults()">↺ ค่าเริ่มต้น</button>
+        <button class="tb-btn" id="editBtn" type="button" onclick="toggleEditMode()">✏ EDIT</button>
+        <button class="tb-btn add" type="button" onclick="openModal(null)">＋ ADD</button>
       </div>
     </div>
     <div class="cg" id="scGrid" style="--cols:6"></div>
@@ -506,9 +554,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opa
       <label class="flabel">สีแถบ</label>
       <div class="swatch-row" id="mColors"></div>
     </div>
+    <div class="m-err" id="mErr"></div>
     <div class="modal-acts">
-      <button class="m-cancel" onclick="closeModal()">ยกเลิก</button>
-      <button class="m-save" onclick="saveBtn()">💾 บันทึก</button>
+      <button class="m-cancel" type="button" onclick="closeModal()">ยกเลิก</button>
+      <button class="m-save" type="button" onclick="saveBtn()">💾 บันทึก</button>
     </div>
   </div>
 </div>
@@ -529,610 +578,2374 @@ const FB = {
 };
 
 /* ═══ CONSTS ═══ */
-const WARN=300, CRIT=120, MAXNEG=99*60;
-const ICONS=['▶','⏸','↺','■','🕐','⚡','🔥','🎯','🔔','🚀','✅','⛔','🌟','💡','🎬','📢','🏁','⏱','🎮','🎪','🏆','⭐','🎵','📍','🔴','🟡','🟢','🔵','❄️','🌊'];
-const COLORS=['#7ee8fa','#ff80ab','#ffd700','#00ff88','#ff4444','#c084fc','#fb923c','#34d399','#60a5fa','#f472b6','#a3e635','#94a3b8','#ffffff','#e879f9','#4ade80','#f87171'];
-const CTRL=[{v:'start',l:'▶ START'},{v:'pause',l:'⏸ PAUSE'},{v:'reset',l:'↺ RESET'},{v:'stop',l:'■ STOP'}];
+const DEFAULT_T1 = 300;
+const DEFAULT_T2 = 600;
+const WARN = 300, CRIT = 120, MAXNEG = 99 * 60, MAX_TIMER_SEC = 86400 * 7, MAX_INPUT_SEC = 86399;
+const WRITE_TIMEOUT_MS = 4000, MAX_CMD_AGE_MS = 5000;
+const ICONS = ['▶','⏸','↺','■','🕐','⚡','🔥','🎯','🔔','🚀','✅','⛔','🌟','💡','🎬','📢','🏁','⏱','🎮','🎪','🏆','⭐','🎵','📍','🔴','🟡','🟢','🔵','❄️','🌊'];
+const COLORS = ['#7ee8fa','#ff80ab','#ffd700','#00ff88','#ff4444','#c084fc','#fb923c','#34d399','#60a5fa','#f472b6','#a3e635','#94a3b8','#ffffff','#e879f9','#4ade80','#f87171'];
+const CTRL = [{v:'start',l:'▶ START'},{v:'pause',l:'⏸ PAUSE'},{v:'reset',l:'↺ RESET'},{v:'stop',l:'■ STOP'}];
+const VALID_CTRL_SET = new Set(['start', 'pause', 'reset', 'stop']);
+const VALID_CMD_TYPE_SET = new Set(['control', 'set', 'add', 'sub', 'custom']);
+const COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
 
-/* ═══ TIMER STATE ═══ */
+/* ═══ SESSION & CONNECTION STATE ═══ */
+let db = null;
+let _activeUid = null;
+let _sessionEpoch = 0;
+let _connEpoch = 0;
+let _isConnected = false;
+let _serverOffsetMs = 0;
+let _pendingWrites = 0;
+let _lastSyncError = '';
+let _signingIn = false;
+let _hideLoginTimer = null;
+
+function serverNow() {
+  return Date.now() + _serverOffsetMs;
+}
+
+function safeColor(c) {
+  return (typeof c === 'string' && COLOR_RE.test(c.trim())) ? c.trim() : '#7ee8fa';
+}
+
+function clampTimerSec(v, fallback) {
+  if (!Number.isFinite(v)) return fallback;
+  return Math.max(-MAXNEG, Math.min(MAX_TIMER_SEC, Math.trunc(v)));
+}
+
+function inferPhase(st, defT, tLeft, running) {
+  if (running) return 'running';
+  if (st && (st.phase === 'ready' || st.phase === 'paused' || st.phase === 'stopped')) {
+    return st.phase;
+  }
+  return tLeft < defT ? 'paused' : 'ready';
+}
+
+/* ═══ SYNC BANNER & TOPBAR STATUS ═══ */
+function showBanner(level, msg) {
+  const b = document.getElementById('syncBanner');
+  const m = document.getElementById('syncBannerMsg');
+  if (!b || !m) return;
+  b.className = 'sync-banner show ' + (level === 'warn' ? 'warn' : 'err');
+  m.textContent = msg;
+}
+
+function hideBanner() {
+  const b = document.getElementById('syncBanner');
+  if (!b) return;
+  b.className = 'sync-banner';
+  const m = document.getElementById('syncBannerMsg');
+  if (m) m.textContent = '';
+}
+
+document.getElementById('syncBannerClose').addEventListener('click', function() {
+  _lastSyncError = '';
+  hideBanner();
+  updateConnBadge();
+});
+
+function updateConnBadge() {
+  const dot = document.getElementById('fbDot');
+  const lbl = document.getElementById('fbLabel');
+  if (!dot || !lbl) return;
+  lbl.classList.remove('warn', 'err');
+
+  if (!_isConnected) {
+    dot.className = 'dot dead';
+    lbl.textContent = 'OFFLINE';
+    lbl.classList.add('err');
+    return;
+  }
+  if (_lastSyncError) {
+    dot.className = 'dot dead';
+    lbl.textContent = 'WRITE ERR';
+    lbl.classList.add('err');
+    return;
+  }
+  const hydrating = _activeUid && (!fb.hydrated || !fb2.hydrated || !_shortcutsHydrated || !_shortcutsWritable);
+  const uncertain = _activeUid && (!!fb.uncertainOpId || !!fb2.uncertainOpId);
+  if (_pendingWrites > 0 || hydrating || uncertain) {
+    dot.className = 'dot pending';
+    lbl.textContent = uncertain ? 'VERIFYING' : 'SYNCING';
+    lbl.classList.add('warn');
+    return;
+  }
+  dot.className = 'dot live';
+  lbl.textContent = 'LIVE';
+}
+
+function updateControlsLock() {
+  const t1Wrap = document.getElementById('t1ControlsWrap');
+  const t2Wrap = document.getElementById('t2ControlsWrap');
+  const scWrap = document.getElementById('shortcutsWrap');
+  const edBtn  = document.getElementById('editBtn');
+  const sdBtn  = document.getElementById('seedBtn');
+  const lock1 = !_activeUid || !fb.hydrated || !!fb.uncertainOpId;
+  const lock2 = !_activeUid || !fb2.hydrated || !!fb2.uncertainOpId;
+  const lockSc = !_activeUid || !_shortcutsHydrated;
+  const lockScEdit = lockSc || !_shortcutsWritable;
+  if (t1Wrap) t1Wrap.classList.toggle('is-locked', lock1);
+  if (t2Wrap) t2Wrap.classList.toggle('is-locked', lock2);
+  if (scWrap) scWrap.classList.toggle('is-locked', lockSc);
+  if (edBtn) edBtn.disabled = lockScEdit;
+  if (sdBtn) sdBtn.disabled = lockScEdit;
+}
+
+/* ═══ TIMER STATE CHANNELS ═══ */
 const fb = {
-  defT:      300,   // default time
-  tLeft:     300,   // current display time
+  path:      'timer',
+  isSecond:  false,
+  defaultSec: DEFAULT_T1,
+  defT:      DEFAULT_T1,
+  tLeft:     DEFAULT_T1,
   running:   false,
-  timeLeft:  300,   // Firebase source value
-  updatedAt: null,  // Firebase server timestamp
+  timeLeft:  DEFAULT_T1,
+  updatedAt: null,
+  phase:     'ready',
+  round:     0,
+  roundId:   '',
+  rev:       0,
+  listenerSeq: 0,
+  versionResetSeq: 0,
+  hasVersionOnServer: true,
+  lastOpId:  '',
+  recentOps: [],
+  inFlight:  null,
+  cmdQueue:  [],
+  uncertainOpId: '',
+  uncertainLabel: '',
+  hydrated:  false,
+  sub:       null
 };
-let _liveInterval  = null;
+let _liveInterval = null;
 let _timerListening = false;
 
-const elTime = document.getElementById('liveTime');
-const elSt   = document.getElementById('liveStatus');
-const elProg = document.getElementById('progFill');
-
-/* ═══ เวลาพรีเซนต์รวม (timer2) — state แยกอิสระจาก fb หลักด้านบนโดยสิ้นเชิง ═══ */
 const fb2 = {
-  defT:      600,
-  tLeft:     600,
+  path:      'timer2',
+  isSecond:  true,
+  defaultSec: DEFAULT_T2,
+  defT:      DEFAULT_T2,
+  tLeft:     DEFAULT_T2,
   running:   false,
-  timeLeft:  600,
+  timeLeft:  DEFAULT_T2,
   updatedAt: null,
+  phase:     'ready',
+  round:     0,
+  roundId:   '',
+  rev:       0,
+  listenerSeq: 0,
+  versionResetSeq: 0,
+  hasVersionOnServer: true,
+  lastOpId:  '',
+  recentOps: [],
+  inFlight:  null,
+  cmdQueue:  [],
+  uncertainOpId: '',
+  uncertainLabel: '',
+  hydrated:  false,
+  sub:       null
 };
-let _liveInterval2   = null;
+let _liveInterval2 = null;
 let _timer2Listening = false;
 
+const elTime  = document.getElementById('liveTime');
+const elSt    = document.getElementById('liveStatus');
+const elProg  = document.getElementById('progFill');
 const elTime2 = document.getElementById('liveTime2');
 const elSt2   = document.getElementById('liveStatus2');
 
-/* ── User-scoped timer paths ── */
-function timerRef(path){
-  const user=firebase.auth().currentUser;
-  if(!user)return null;
-  return db.ref('users/'+user.uid+'/timer/'+path);
+function timerRef(path) {
+  if (!_activeUid || !db) return null;
+  return db.ref('users/' + _activeUid + '/timer/' + path);
 }
 
-/* ── คำนวณ tLeft ปัจจุบันจาก Firebase state ── */
-function calcCurrentTime(){
-  if(fb.running && fb.updatedAt){
-    const elapsed = Math.max(0, Math.floor((Date.now()-fb.updatedAt)/1000));
-    return fb.timeLeft - elapsed;
+function timerRef2(path) {
+  if (!_activeUid || !db) return null;
+  return db.ref('users/' + _activeUid + '/timer2/' + path);
+}
+
+function computeLiveLeftFrom(stateObj) {
+  if (stateObj.running && typeof stateObj.updatedAt === 'number' && Number.isFinite(stateObj.updatedAt)) {
+    const elapsed = Math.max(0, Math.floor((serverNow() - stateObj.updatedAt) / 1000));
+    return Math.max(-MAXNEG, stateObj.timeLeft - elapsed);
   }
-  return fb.timeLeft;
+  return Math.max(-MAXNEG, stateObj.timeLeft);
 }
 
-/* ── subscribe timer/state ── */
-function attachTimerListener(){
-  if(_timerListening)return;
-  _timerListening=true;
-
-  timerRef('state').on('value',function(snap){
-    const st=snap.val(); if(!st)return;
-    if(typeof st.defaultTime==='number'&&st.defaultTime>0) fb.defT=st.defaultTime;
-    if(typeof st.timeLeft==='number')  fb.timeLeft=st.timeLeft;
-    if(typeof st.updatedAt==='number') fb.updatedAt=st.updatedAt;
-    if(typeof st.isRunning==='boolean') fb.running=st.isRunning;
-    fb.tLeft=calcCurrentTime();
-    renderLive();
-
-    if(fb.running && !_liveInterval) _startLiveInterval();
-    if(!fb.running && _liveInterval){ clearInterval(_liveInterval); _liveInterval=null; }
-  });
-
-  if(fb.running) _startLiveInterval();
+function calcCurrentTime() {
+  return computeLiveLeftFrom(fb);
 }
 
-function detachTimerListener(){
-  const user=firebase.auth().currentUser;
-  if(user&&db) db.ref('users/'+user.uid+'/timer/state').off();
-  if(_liveInterval){clearInterval(_liveInterval);_liveInterval=null;}
-  _timerListening=false;
-  fb.running=false; fb.updatedAt=null;
+function calcCurrentTime2() {
+  return computeLiveLeftFrom(fb2);
 }
 
-/* ── Local display tick ── */
-function _startLiveInterval(){
-  if(_liveInterval)return;
-  _liveInterval=setInterval(function(){
-    if(!fb.running||!fb.updatedAt)return;
-    fb.tLeft=calcCurrentTime();
-    renderLive();
-  },500);
+function formatClock(sec) {
+  const neg = sec < 0, abs = Math.abs(sec);
+  const h = Math.floor(abs / 3600);
+  const m = Math.floor((abs % 3600) / 60).toString().padStart(2, '0');
+  const s = (abs % 60).toString().padStart(2, '0');
+  return h > 0 ? (neg ? '-' : '') + h + ':' + m + ':' + s : (neg ? '-' : '') + m + ':' + s;
 }
 
-function renderLive(){
-  const neg=fb.tLeft<0, abs=Math.abs(fb.tLeft);
-  const h=Math.floor(abs/3600), m=Math.floor((abs%3600)/60).toString().padStart(2,'0'), s=(abs%60).toString().padStart(2,'0');
-  elTime.textContent=h>0?(neg?'-':'')+h+':'+m+':'+s:(neg?'-':'')+m+':'+s;
-  elTime.classList.remove('warning','critical');
-  if(fb.tLeft<=0){
-    elTime.classList.add('critical');elProg.style.background='#ff4444';
-    elSt.textContent=fb.running?'— OVERTIME —':'— STOPPED —';
-  } else if(fb.tLeft<=CRIT){
-    elTime.classList.add('critical');elProg.style.background='#ff4444';elSt.textContent='— CRITICAL —';
-  } else if(fb.tLeft<=WARN){
-    elTime.classList.add('warning');elProg.style.background='#ffd700';elSt.textContent='— WARNING —';
+function renderLive() {
+  fb.tLeft = calcCurrentTime();
+  elTime.textContent = formatClock(fb.tLeft);
+  elTime.classList.remove('warning', 'critical');
+
+  if (_activeUid && !fb.hydrated) {
+    elProg.style.background = '#7ee8fa';
+    elSt.textContent = '— SYNCING —';
+  } else if (fb.running) {
+    if (fb.tLeft <= 0) {
+      elTime.classList.add('critical');
+      elProg.style.background = '#ff4444';
+      elSt.textContent = '— OVERTIME —';
+    } else if (fb.tLeft <= CRIT) {
+      elTime.classList.add('critical');
+      elProg.style.background = '#ff4444';
+      elSt.textContent = '— CRITICAL —';
+    } else if (fb.tLeft <= WARN) {
+      elTime.classList.add('warning');
+      elProg.style.background = '#ffd700';
+      elSt.textContent = '— WARNING —';
+    } else {
+      elProg.style.background = '#7ee8fa';
+      elSt.textContent = '— RUNNING —';
+    }
   } else {
-    elProg.style.background='#7ee8fa';elSt.textContent=fb.running?'— RUNNING —':'— READY —';
+    elProg.style.background = '#7ee8fa';
+    if (fb.phase === 'paused') {
+      elSt.textContent = fb.tLeft <= 0 ? '— PAUSED (OVER) —' : '— PAUSED —';
+    } else if (fb.phase === 'stopped') {
+      elSt.textContent = '— STOPPED —';
+    } else {
+      elSt.textContent = '— READY —';
+    }
   }
-  elProg.style.transform='scaleX('+Math.max(0,fb.tLeft/fb.defT)+')';
+
+  const denom = (Number.isFinite(fb.defT) && fb.defT > 0) ? fb.defT : DEFAULT_T1;
+  const ratio = Math.max(0, Math.min(1, fb.tLeft / denom));
+  elProg.style.transform = 'scaleX(' + ratio + ')';
 }
 
-/* ════════════════════════════════════════
-   pushTimerState — write source of truth
-   ════════════════════════════════════════ */
-function pushTimerState(isRunning, timeLeftVal, defaultTimeVal){
-  if(!firebase.auth().currentUser||!db)return;
-  timerRef('state').set({
-    defaultTime: defaultTimeVal,
-    timeLeft:    timeLeftVal,
+function renderLive2() {
+  fb2.tLeft = calcCurrentTime2();
+  elTime2.textContent = formatClock(fb2.tLeft);
+  elTime2.classList.remove('warning', 'critical');
+
+  if (_activeUid && !fb2.hydrated) {
+    elSt2.textContent = '— SYNCING —';
+  } else if (fb2.running) {
+    if (fb2.tLeft <= 0) {
+      elTime2.classList.add('critical');
+      elSt2.textContent = '— OVERTIME —';
+    } else if (fb2.tLeft <= CRIT) {
+      elTime2.classList.add('critical');
+      elSt2.textContent = '— CRITICAL —';
+    } else if (fb2.tLeft <= WARN) {
+      elTime2.classList.add('warning');
+      elSt2.textContent = '— WARNING —';
+    } else {
+      elSt2.textContent = '— RUNNING —';
+    }
+  } else {
+    if (fb2.phase === 'paused') {
+      elSt2.textContent = fb2.tLeft <= 0 ? '— PAUSED (OVER) —' : '— PAUSED —';
+    } else if (fb2.phase === 'stopped') {
+      elSt2.textContent = '— STOPPED —';
+    } else {
+      elSt2.textContent = '— READY —';
+    }
+  }
+}
+
+function _startLiveInterval() {
+  if (_liveInterval) return;
+  _liveInterval = setInterval(function() {
+    if (!fb.running || !fb.updatedAt) return;
+    renderLive();
+  }, 500);
+}
+
+function _stopLiveInterval() {
+  if (_liveInterval) { clearInterval(_liveInterval); _liveInterval = null; }
+}
+
+function _startLiveInterval2() {
+  if (_liveInterval2) return;
+  _liveInterval2 = setInterval(function() {
+    if (!fb2.running || !fb2.updatedAt) return;
+    renderLive2();
+  }, 500);
+}
+
+function _stopLiveInterval2() {
+  if (_liveInterval2) { clearInterval(_liveInterval2); _liveInterval2 = null; }
+}
+
+function resetChannelObject(ch) {
+  if (ch === fb) _stopLiveInterval();
+  else _stopLiveInterval2();
+  ch.defT      = ch.defaultSec;
+  ch.tLeft     = ch.defaultSec;
+  ch.timeLeft  = ch.defaultSec;
+  ch.running   = false;
+  ch.updatedAt = null;
+  ch.phase     = 'ready';
+  ch.round     = 0;
+  ch.roundId   = '';
+  ch.rev       = 0;
+  ch.listenerSeq = 0;
+  ch.versionResetSeq = 0;
+  ch.hasVersionOnServer = true;
+  ch.lastOpId  = '';
+  ch.recentOps = [];
+  ch.inFlight  = null;
+  ch.cmdQueue  = [];
+  ch.uncertainOpId = '';
+  ch.uncertainLabel = '';
+  ch.hydrated  = false;
+}
+
+function normalizeRecentOps(arr) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (let i = 0; i < arr.length; i++) {
+    if (typeof arr[i] === 'string' && arr[i].length > 0 && arr[i].length <= 80) {
+      out.push(arr[i]);
+    }
+  }
+  return out.length > 20 ? out.slice(out.length - 20) : out;
+}
+
+function appendRecentOp(arr, opId) {
+  const base = normalizeRecentOps(arr);
+  if (base.indexOf(opId) === -1) base.push(opId);
+  return base.length > 20 ? base.slice(base.length - 20) : base;
+}
+
+function normalizeRawState(st, defaultSec) {
+  if (!st || typeof st !== 'object') {
+    return {
+      defaultTime: defaultSec,
+      timeLeft:    defaultSec,
+      isRunning:   false,
+      updatedAt:   null,
+      phase:       'ready',
+      round:       0,
+      roundId:     '',
+      rev:         0,
+      hasVersionFields: false,
+      lastOpId:    '',
+      recentOps:   []
+    };
+  }
+  const defT = (Number.isFinite(st.defaultTime) && st.defaultTime >= 1 && st.defaultTime <= MAX_TIMER_SEC)
+    ? Math.trunc(st.defaultTime)
+    : defaultSec;
+  const tLeft = Number.isFinite(st.timeLeft) ? clampTimerSec(st.timeLeft, defT) : defT;
+  const isRunning = st.isRunning === true;
+  const updatedAt = (Number.isFinite(st.updatedAt) && st.updatedAt > 0) ? st.updatedAt : null;
+  const hasVersionFields = Number.isInteger(st.round) || Number.isInteger(st.rev) || (typeof st.roundId === 'string' && st.roundId.length > 0);
+  const round = (Number.isInteger(st.round) && st.round >= 0) ? st.round : 0;
+  const roundId = (typeof st.roundId === 'string') ? st.roundId.slice(0, 80) : '';
+  const rev   = (Number.isInteger(st.rev) && st.rev >= 0) ? st.rev : 0;
+  const lastOpId = (typeof st.lastOpId === 'string') ? st.lastOpId.slice(0, 80) : '';
+  const recentOps = normalizeRecentOps(st.recentOps);
+  const phase = inferPhase(st, defT, tLeft, isRunning);
+  return {
+    defaultTime: defT,
+    timeLeft:    tLeft,
     isRunning:   isRunning,
-    updatedAt:   firebase.database.ServerValue.TIMESTAMP
-  });
+    updatedAt:   updatedAt,
+    phase:       phase,
+    round:       round,
+    roundId:     roundId,
+    rev:         rev,
+    hasVersionFields: hasVersionFields,
+    lastOpId:    lastOpId,
+    recentOps:   recentOps
+  };
 }
 
-/* ════════════════════════════════════════
-   applyCmd — *** FIXED: no race condition ***
-   ════════════════════════════════════════ */
-function applyCmd(cmd, logType, logDetail){
-  if(!firebase.auth().currentUser||!db)return;
+function isChannelOpConfirmed(ch, opId) {
+  if (!opId) return false;
+  if (ch.lastOpId === opId) return true;
+  return Array.isArray(ch.recentOps) && ch.recentOps.indexOf(opId) !== -1;
+}
 
-  if(cmd==='start'){
-    const currentT = calcCurrentTime();
-    fb.running=true; fb.timeLeft=currentT; fb.updatedAt=null; fb.tLeft=currentT;
-    renderLive();
-    timerRef('command').set(cmd);
-    pushTimerState(true, currentT, fb.defT);
-    if(!_liveInterval) _startLiveInterval();
+function isOlderSnapshotVersion(ch, norm, source, originListenerSeq) {
+  if (!ch.hydrated) return false;
+  if (source === 'listener') return false;
+  if (originListenerSeq < ch.versionResetSeq) return true;
+  // If realtime listener received an unversioned write from an old remote tab (or newer listener update)
+  // AFTER this ACK/once() operation was issued, never let the late ACK overwrite the newer listener state!
+  if (typeof originListenerSeq === 'number' && originListenerSeq < ch.listenerSeq) {
+    if (!ch.hasVersionOnServer) return true;
+    if (norm.round < ch.round) return true;
+    if (norm.round === ch.round && (norm.roundId !== ch.roundId || norm.rev <= ch.rev)) return true;
+  }
+  if (ch.hasVersionOnServer) {
+    if (norm.round < ch.round) return true;
+    if (norm.round === ch.round && ch.roundId && norm.roundId !== ch.roundId) return true;
+    if (norm.round === ch.round && norm.roundId === ch.roundId && norm.rev < ch.rev) return true;
+  }
+  return false;
+}
 
-  } else if(cmd==='pause'){
-    const currentT = calcCurrentTime();
-    fb.running=false; fb.timeLeft=currentT; fb.updatedAt=null; fb.tLeft=currentT;
-    if(_liveInterval){ clearInterval(_liveInterval); _liveInterval=null; }
-    renderLive();
-    timerRef('command').set(cmd);
-    pushTimerState(false, currentT, fb.defT);
+function reconcileChannelOutcome(ch) {
+  if (!ch.uncertainOpId) return;
+  if (isChannelOpConfirmed(ch, ch.uncertainOpId)) {
+    ch.uncertainOpId = '';
+    ch.uncertainLabel = '';
+    return;
+  }
+  if (!ch.inFlight || ch.inFlight.opId !== ch.uncertainOpId) {
+    ch.uncertainOpId = '';
+    ch.uncertainLabel = '';
+  }
+}
 
-  } else if(cmd==='reset' || cmd==='stop'){
-    fb.running=false; fb.timeLeft=fb.defT; fb.updatedAt=null; fb.tLeft=fb.defT;
-    if(_liveInterval){ clearInterval(_liveInterval); _liveInterval=null; }
-    renderLive();
-    timerRef('command').set(cmd);
-    pushTimerState(false, fb.defT, fb.defT);
+function applySnapshotToChannel(ch, rawVal, source, originListenerSeq) {
+  const isRealtimeEmpty = (source === 'listener' && (rawVal === null || rawVal === undefined));
+  const norm = normalizeRawState(rawVal, ch.defaultSec);
+  if (!isRealtimeEmpty && isOlderSnapshotVersion(ch, norm, source, originListenerSeq)) {
+    return;
   }
 
-  addLog(logType||cmd, logDetail);
+  if (source === 'listener') {
+    ch.listenerSeq++;
+    // A legacy write or reset starts a new history. Revisions from before
+    // that point remain incomparable even after versioned writers resume.
+    if (
+      !norm.hasVersionFields ||
+      norm.round < ch.round ||
+      (norm.round === ch.round && ((ch.roundId && norm.roundId !== ch.roundId) || norm.rev < ch.rev))
+    ) {
+      ch.versionResetSeq = ch.listenerSeq;
+    }
+  }
+
+  const wasUncertain = !!ch.uncertainOpId;
+  ch.hydrated  = true;
+  ch.defT      = norm.defaultTime;
+  ch.timeLeft  = norm.timeLeft;
+  ch.running   = norm.isRunning;
+  ch.updatedAt = norm.updatedAt;
+  ch.phase     = norm.phase;
+  ch.round     = norm.round;
+  ch.roundId   = norm.roundId;
+  ch.rev       = norm.rev;
+  ch.hasVersionOnServer = norm.hasVersionFields;
+  ch.lastOpId  = norm.lastOpId;
+  ch.recentOps = norm.recentOps;
+
+  // If the current in-flight operation is NOW confirmed in server lastOpId/recentOps (via listener or once()),
+  // settle it immediately exactly once so queued commands (e.g. START -> PAUSE) drain right away without waiting for a 16s late ACK!
+  let confirmedInFlight = null;
+  if (ch.inFlight && isChannelOpConfirmed(ch, ch.inFlight.opId)) {
+    confirmedInFlight = ch.inFlight;
+  }
+
+  reconcileChannelOutcome(ch);
+
+  if (confirmedInFlight && typeof confirmedInFlight.confirmViaSnapshot === 'function') {
+    confirmedInFlight.confirmViaSnapshot();
+  }
+
+  if (wasUncertain && !ch.uncertainOpId && _pendingWrites === 0 && ch.cmdQueue.length === 0 && !_lastSyncError) {
+    hideBanner();
+  }
+
+  if (ch === fb) {
+    renderLive();
+    if (fb.running) _startLiveInterval();
+    else _stopLiveInterval();
+  } else {
+    renderLive2();
+    if (fb2.running) _startLiveInterval2();
+    else _stopLiveInterval2();
+  }
+  updateControlsLock();
+  updateConnBadge();
+  // The transaction outcome decides whether dependent commands run or are dropped.
 }
 
-/* ═══ SEND CMD ═══ */
-let db;
-function sendCmd(cmd){
-  if(!firebase.auth().currentUser)return;
-  applyCmd(cmd);
+function attachTimerListener() {
+  detachTimerListener();
+  if (!_activeUid || !db) return;
+  const uid = _activeUid;
+  const epoch = _sessionEpoch;
+  const ref = db.ref('users/' + uid + '/timer/state');
+  const onVal = function(snap) {
+    if (_sessionEpoch !== epoch || _activeUid !== uid) return;
+    applySnapshotToChannel(fb, snap.val(), 'listener');
+  };
+  const onErr = function(err) {
+    if (_sessionEpoch !== epoch || _activeUid !== uid) return;
+    _lastSyncError = (err && err.code) ? String(err.code) : 'READ_DENIED';
+    updateConnBadge();
+    showBanner('err', 'อ่านสถานะ Timer หลักไม่ได้: ' + _lastSyncError);
+  };
+  fb.sub = { ref: ref, fn: onVal };
+  _timerListening = true;
+  ref.on('value', onVal, onErr);
+}
+
+function detachTimerListener() {
+  if (fb.sub && fb.sub.ref) {
+    fb.sub.ref.off('value', fb.sub.fn);
+  }
+  fb.sub = null;
+  _timerListening = false;
+  resetChannelObject(fb);
+}
+
+function attachTimerListener2() {
+  detachTimerListener2();
+  if (!_activeUid || !db) return;
+  const uid = _activeUid;
+  const epoch = _sessionEpoch;
+  const ref = db.ref('users/' + uid + '/timer2/state');
+  const onVal = function(snap) {
+    if (_sessionEpoch !== epoch || _activeUid !== uid) return;
+    applySnapshotToChannel(fb2, snap.val(), 'listener');
+  };
+  const onErr = function(err) {
+    if (_sessionEpoch !== epoch || _activeUid !== uid) return;
+    _lastSyncError = (err && err.code) ? String(err.code) : 'READ_DENIED';
+    updateConnBadge();
+    showBanner('err', 'อ่านสถานะเวลาพรีเซนต์ไม่ได้: ' + _lastSyncError);
+  };
+  fb2.sub = { ref: ref, fn: onVal };
+  _timer2Listening = true;
+  ref.on('value', onVal, onErr);
+}
+
+function detachTimerListener2() {
+  if (fb2.sub && fb2.sub.ref) {
+    fb2.sub.ref.off('value', fb2.sub.fn);
+  }
+  fb2.sub = null;
+  _timer2Listening = false;
+  resetChannelObject(fb2);
 }
 
 /* ════════════════════════════════════════════════════════════
-   เวลาพรีเซนต์รวม (timer2) — ฟังก์ชันชุดที่สอง แยกอิสระ 100%
-   ใช้ path users/{uid}/timer2/* จึง start/pause/reset/stop/set
-   ได้โดยไม่กระทบตัวจับเวลาหลัก (users/{uid}/timer/*) เลย
+   ATOMIC TRANSACTION WRITER (Ordered Queue + Round CAS + Outcome Verification)
    ════════════════════════════════════════════════════════════ */
-function timerRef2(path){
-  const user=firebase.auth().currentUser;
-  if(!user)return null;
-  return db.ref('users/'+user.uid+'/timer2/'+path);
+function nextOpId(ch) {
+  return ch.path + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
 }
 
-function calcCurrentTime2(){
-  if(fb2.running && fb2.updatedAt){
-    const elapsed = Math.max(0, Math.floor((Date.now()-fb2.updatedAt)/1000));
-    return fb2.timeLeft - elapsed;
+function dropQueuedChannelCommands(ch, reasonText) {
+  if (!ch.cmdQueue || ch.cmdQueue.length === 0) return;
+  const prefix = ch.isSecond ? '[T2] ' : '';
+  const dropped = ch.cmdQueue.splice(0);
+  const names = dropped.map(function(item) { return item.label || item.logType || 'CMD'; }).join(', ');
+  showBanner('warn', 'ยกเลิกคำสั่งในคิว (' + names + ') เนื่องจาก' + reasonText);
+  addLog('err', prefix + 'ยกเลิกคิว (' + names + '): ' + reasonText);
+}
+
+function projectedTargetForQueue(ch) {
+  if (ch.cmdQueue && ch.cmdQueue.length > 0) {
+    const tail = ch.cmdQueue[ch.cmdQueue.length - 1];
+    return {
+      round: tail.enqueuedRound + (tail.roundDelta || 0),
+      roundId: tail.resultantRoundId,
+      versionResetSeq: tail.enqueuedVersionResetSeq
+    };
   }
-  return fb2.timeLeft;
+  if (ch.inFlight && Number.isInteger(ch.inFlight.expectedRound)) {
+    return {
+      round: ch.inFlight.expectedRound + (ch.inFlight.roundDelta || 0),
+      roundId: ch.inFlight.resultantRoundId,
+      versionResetSeq: ch.inFlight.versionResetSeq
+    };
+  }
+  return {
+    round: ch.round,
+    roundId: ch.roundId,
+    versionResetSeq: ch.versionResetSeq
+  };
 }
 
-function attachTimerListener2(){
-  if(_timer2Listening)return;
-  _timer2Listening=true;
+function enqueueChannelTransaction(ch, opts) {
+  if (!_activeUid || !db) return;
+  const prefix = ch.isSecond ? '[T2] ' : '';
 
-  timerRef2('state').on('value',function(snap){
-    const st=snap.val(); if(!st)return;
-    if(typeof st.defaultTime==='number'&&st.defaultTime>0) fb2.defT=st.defaultTime;
-    if(typeof st.timeLeft==='number')  fb2.timeLeft=st.timeLeft;
-    if(typeof st.updatedAt==='number') fb2.updatedAt=st.updatedAt;
-    if(typeof st.isRunning==='boolean') fb2.running=st.isRunning;
-    fb2.tLeft=calcCurrentTime2();
-    renderLive2();
+  if (!ch.hydrated) {
+    showBanner('warn', 'กำลังโหลดข้อมูลล่าสุดของบัญชี กรุณารอสักครู่');
+    return;
+  }
+  if (ch.uncertainOpId) {
+    showBanner('warn', 'ยังไม่ทราบผลของคำสั่ง "' + (ch.uncertainLabel || 'ก่อนหน้า') + '" กำลังเทียบสถานะกับเซิร์ฟเวอร์ กรุณารอสักครู่');
+    return;
+  }
+  if (!_isConnected) {
+    showBanner('err', 'ออฟไลน์: บล็อกคำสั่งเพื่อป้องกันคำสั่งเก่าส่งย้อนหลังเมื่อเน็ตกลับมา');
+    addLog('err', prefix + 'OFFLINE บล็อก ' + (opts.label || opts.logType || 'CMD'));
+    return;
+  }
 
-    if(fb2.running && !_liveInterval2) _startLiveInterval2();
-    if(!fb2.running && _liveInterval2){ clearInterval(_liveInterval2); _liveInterval2=null; }
+  const roundDelta = Number.isInteger(opts.roundDelta) ? opts.roundDelta : 0;
+  const opId = nextOpId(ch);
+  const target = ch.inFlight ? projectedTargetForQueue(ch) : {
+    round: ch.round,
+    roundId: ch.roundId,
+    versionResetSeq: ch.versionResetSeq
+  };
+  const resultantRoundId = roundDelta > 0 ? opId : target.roundId;
+  const stampedOpts = Object.assign({}, opts, {
+    opId: opId,
+    roundDelta: roundDelta,
+    enqueuedAt: Date.now(),
+    enqueuedConnEpoch: _connEpoch,
+    enqueuedVersionResetSeq: target.versionResetSeq,
+    enqueuedRound: target.round,
+    enqueuedRoundId: target.roundId,
+    resultantRoundId: resultantRoundId
   });
 
-  if(fb2.running) _startLiveInterval2();
+  if (ch.inFlight) {
+    if (ch.cmdQueue.length >= 8) {
+      showBanner('warn', 'มีคำสั่งรอคิวหลายรายการ กรุณารอสักครู่');
+      return;
+    }
+    ch.cmdQueue.push(stampedOpts);
+    showBanner('warn', 'เข้าคิวคำสั่ง ' + (stampedOpts.label || stampedOpts.logType || 'CMD') + ' ต่อจากคำสั่งก่อนหน้า');
+    return;
+  }
+
+  executeChannelTransaction(ch, stampedOpts);
 }
 
-function detachTimerListener2(){
-  const user=firebase.auth().currentUser;
-  if(user&&db) db.ref('users/'+user.uid+'/timer2/state').off();
-  if(_liveInterval2){clearInterval(_liveInterval2);_liveInterval2=null;}
-  _timer2Listening=false;
-  fb2.running=false; fb2.updatedAt=null;
-}
+function drainChannelQueue(ch) {
+  if (!_activeUid || !db) {
+    ch.cmdQueue = [];
+    return;
+  }
+  if (!_isConnected) {
+    dropQueuedChannelCommands(ch, 'การเชื่อมต่อหลุด');
+    return;
+  }
+  if (ch.inFlight || ch.uncertainOpId || !ch.hydrated) return;
 
-function _startLiveInterval2(){
-  if(_liveInterval2)return;
-  _liveInterval2=setInterval(function(){
-    if(!fb2.running||!fb2.updatedAt)return;
-    fb2.tLeft=calcCurrentTime2();
-    renderLive2();
-  },500);
-}
+  while (ch.cmdQueue.length > 0) {
+    const nextOpts = ch.cmdQueue.shift();
+    const prefix = ch.isSecond ? '[T2] ' : '';
+    const cmdName = nextOpts.label || nextOpts.logType || 'CMD';
 
-function renderLive2(){
-  const neg=fb2.tLeft<0, abs=Math.abs(fb2.tLeft);
-  const h=Math.floor(abs/3600), m=Math.floor((abs%3600)/60).toString().padStart(2,'0'), s=(abs%60).toString().padStart(2,'0');
-  elTime2.textContent=h>0?(neg?'-':'')+h+':'+m+':'+s:(neg?'-':'')+m+':'+s;
-  elTime2.classList.remove('warning','critical');
-  if(fb2.tLeft<=0){
-    elTime2.classList.add('critical');
-    elSt2.textContent=fb2.running?'— OVERTIME —':'— STOPPED —';
-  } else if(fb2.tLeft<=CRIT){
-    elTime2.classList.add('critical'); elSt2.textContent='— CRITICAL —';
-  } else if(fb2.tLeft<=WARN){
-    elTime2.classList.add('warning'); elSt2.textContent='— WARNING —';
-  } else {
-    elSt2.textContent=fb2.running?'— RUNNING —':'— READY —';
+    if (nextOpts.enqueuedConnEpoch !== _connEpoch) {
+      showBanner('warn', 'ยกเลิกคำสั่งในคิว "' + cmdName + '" เพราะการเชื่อมต่อหลุดระหว่างรอ');
+      addLog('err', prefix + 'ยกเลิกคิวหลังเน็ตหลุด: ' + cmdName);
+      continue;
+    }
+    if (nextOpts.enqueuedVersionResetSeq !== ch.versionResetSeq) {
+      showBanner('warn', 'ยกเลิกคำสั่งในคิว "' + cmdName + '" เพราะประวัติรอบเวลาถูกรีเซ็ตไปแล้ว');
+      addLog('err', prefix + 'ยกเลิกคิวประวัติเก่า: ' + cmdName);
+      continue;
+    }
+    if (nextOpts.enqueuedRound !== ch.round || nextOpts.enqueuedRoundId !== ch.roundId) {
+      showBanner('warn', 'ยกเลิกคำสั่งในคิว "' + cmdName + '" เพราะรอบเวลาเปลี่ยนไปแล้ว');
+      addLog('err', prefix + 'ยกเลิกคิวรอบเก่า: ' + cmdName);
+      continue;
+    }
+    const maxWaitMs = nextOpts.verifiedWaitExtended ? (MAX_CMD_AGE_MS * 3) : MAX_CMD_AGE_MS;
+    if (Date.now() - nextOpts.enqueuedAt > maxWaitMs) {
+      showBanner('warn', 'ยกเลิกคำสั่งในคิว "' + cmdName + '" เพราะรอนานเกินเวลาปลอดภัย');
+      addLog('err', prefix + 'ยกเลิกคิวหมดอายุ: ' + cmdName);
+      continue;
+    }
+    executeChannelTransaction(ch, nextOpts);
+    return;
   }
 }
 
-function pushTimerState2(isRunning, timeLeftVal, defaultTimeVal){
-  if(!firebase.auth().currentUser||!db)return;
-  timerRef2('state').set({
-    defaultTime: defaultTimeVal,
-    timeLeft:    timeLeftVal,
-    isRunning:   isRunning,
-    updatedAt:   firebase.database.ServerValue.TIMESTAMP
-  });
+function executeChannelTransaction(ch, opts) {
+  if (!_activeUid || !db) return;
+  const prefix = ch.isSecond ? '[T2] ' : '';
+  const uidVal = _activeUid;
+  const epoch = _sessionEpoch;
+  const issuedConnEpoch = Number.isInteger(opts.enqueuedConnEpoch) ? opts.enqueuedConnEpoch : _connEpoch;
+  const issuedVersionResetSeq = Number.isInteger(opts.enqueuedVersionResetSeq) ? opts.enqueuedVersionResetSeq : ch.versionResetSeq;
+  const expectedRound = Number.isInteger(opts.enqueuedRound) ? opts.enqueuedRound : ch.round;
+  const expectedRoundId = (typeof opts.enqueuedRoundId === 'string') ? opts.enqueuedRoundId : ch.roundId;
+  const roundDelta = Number.isInteger(opts.roundDelta) ? opts.roundDelta : 0;
+  const originListenerSeq = ch.listenerSeq;
+  const baseRev = ch.rev;
+  const opId = opts.opId || nextOpId(ch);
+  const resultantRoundId = (typeof opts.resultantRoundId === 'string') ? opts.resultantRoundId : (roundDelta > 0 ? opId : expectedRoundId);
+  const issuedAt = Date.now();
+  const stateRef = db.ref('users/' + uidVal + '/' + ch.path + '/state');
+  const cmdRef   = db.ref('users/' + uidVal + '/' + ch.path + '/command');
+  let abortReason = '';
+  let finalized = false;
+
+  const finalizeCommittedOnce = function(snapVal, viaSource) {
+    if (finalized) return;
+    finalized = true;
+    clearTimeout(slowTimer);
+    clearTimeout(expireTimer);
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
+      updateConnBadge();
+      return;
+    }
+
+    _pendingWrites = Math.max(0, _pendingWrites - 1);
+    if (ch.uncertainOpId === opId) {
+      ch.uncertainOpId = '';
+      ch.uncertainLabel = '';
+    }
+    if (ch.inFlight && ch.inFlight.opId === opId) {
+      ch.inFlight = null;
+    }
+
+    _lastSyncError = '';
+    let supersededAck = (ch.versionResetSeq !== issuedVersionResetSeq);
+    if (viaSource === 'ack' && snapVal !== undefined) {
+      const ackNorm = normalizeRawState(snapVal, ch.defaultSec);
+      if (isOlderSnapshotVersion(ch, ackNorm, 'ack', originListenerSeq)) {
+        supersededAck = true;
+      }
+      applySnapshotToChannel(ch, snapVal, 'ack', originListenerSeq);
+    }
+    if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId) {
+      hideBanner();
+    }
+    updateControlsLock();
+    updateConnBadge();
+
+    if (opts.cmdMirror && !supersededAck) {
+      try {
+        const p = cmdRef.set(opts.cmdMirror);
+        if (p && typeof p.catch === 'function') p.catch(function() {});
+      } catch (e) {}
+    }
+
+    addLog(opts.logType || 'custom', prefix + (opts.logDetail || ''));
+    if (typeof opts.onSuccess === 'function') opts.onSuccess();
+    drainChannelQueue(ch);
+  };
+
+  ch.inFlight = {
+    opId: opId,
+    label: opts.label || opts.logType || 'CMD',
+    expectedRound: expectedRound,
+    expectedRoundId: expectedRoundId,
+    resultantRoundId: resultantRoundId,
+    versionResetSeq: issuedVersionResetSeq,
+    roundDelta: roundDelta,
+    baseRev: baseRev,
+    confirmViaSnapshot: function() {
+      finalizeCommittedOnce(undefined, 'snapshot');
+    }
+  };
+
+  _pendingWrites++;
+  updateConnBadge();
+
+  const slowTimer = setTimeout(function() {
+    if (finalized || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
+    showBanner('warn', 'ยังไม่ได้รับการยืนยันจาก Firebase (เครือข่ายอาจค้าง)...');
+  }, WRITE_TIMEOUT_MS);
+
+  const expireTimer = setTimeout(function() {
+    if (finalized || _sessionEpoch !== epoch || _activeUid !== uidVal) return;
+    for (let qi = 0; qi < ch.cmdQueue.length; qi++) {
+      ch.cmdQueue[qi].verifiedWaitExtended = true;
+    }
+    if (isChannelOpConfirmed(ch, opId)) {
+      finalizeCommittedOnce(undefined, 'snapshot');
+      return;
+    }
+    ch.uncertainOpId = opId;
+    ch.uncertainLabel = opts.label || opts.logType || 'CMD';
+    updateControlsLock();
+    updateConnBadge();
+    showBanner('warn', 'ยังไม่ทราบผลของคำสั่ง "' + ch.uncertainLabel + '" (คำยืนยันล่าช้า) กำลังตรวจสอบสถานะจากเซิร์ฟเวอร์ก่อนให้กดซ้ำ');
+    stateRef.once('value', function(s) {
+      if (_sessionEpoch === epoch && _activeUid === uidVal) {
+        applySnapshotToChannel(ch, s.val(), 'once', originListenerSeq);
+      }
+    }, function() {});
+  }, MAX_CMD_AGE_MS);
+
+  let txAttempt = 0;
+  stateRef.transaction(function(current) {
+    txAttempt++;
+    abortReason = '';
+    if (finalized) return;
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
+      abortReason = 'session_changed';
+      return;
+    }
+    const maxExecAge = opts.verifiedWaitExtended ? (MAX_CMD_AGE_MS * 3) : MAX_CMD_AGE_MS;
+    if (!_isConnected || _connEpoch !== issuedConnEpoch || (Date.now() - issuedAt > maxExecAge)) {
+      abortReason = 'stale';
+      return;
+    }
+    if (ch.versionResetSeq !== issuedVersionResetSeq) {
+      abortReason = 'round_mismatch';
+      return;
+    }
+    let base;
+    if ((current === null || current === undefined) && txAttempt === 1 && (expectedRound > 0 || expectedRoundId !== '')) {
+      base = {
+        defaultTime: ch.defT,
+        timeLeft:    ch.timeLeft,
+        isRunning:   ch.running,
+        updatedAt:   ch.updatedAt,
+        phase:       ch.phase,
+        round:       ch.round,
+        roundId:     ch.roundId,
+        rev:         ch.rev,
+        lastOpId:    ch.lastOpId,
+        recentOps:   ch.recentOps
+      };
+    } else {
+      base = normalizeRawState(current, ch.defaultSec);
+    }
+    if (base.round !== expectedRound || base.roundId !== expectedRoundId) {
+      abortReason = 'round_mismatch';
+      return;
+    }
+    const nextState = opts.mutate(base, expectedRound, function(reason) {
+      abortReason = reason;
+    });
+    if (nextState && typeof nextState === 'object') {
+      nextState.roundId = (nextState.round > base.round) ? resultantRoundId : base.roundId;
+      nextState.lastOpId = opId;
+      nextState.recentOps = appendRecentOp(base.recentOps, opId);
+    }
+    return nextState;
+  }, function(err, committed, snap) {
+    // Duplicate / late ACK after opId was already confirmed via once() or realtime listener -> exact no-op!
+    if (finalized) return;
+    clearTimeout(slowTimer);
+    clearTimeout(expireTimer);
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
+      finalized = true;
+      updateConnBadge();
+      return;
+    }
+
+    if (committed && !err) {
+      finalizeCommittedOnce(snap ? snap.val() : undefined, 'ack');
+      return;
+    }
+
+    finalized = true;
+    _pendingWrites = Math.max(0, _pendingWrites - 1);
+    const wasUncertain = (ch.uncertainOpId === opId);
+    if (ch.inFlight && ch.inFlight.opId === opId) {
+      ch.inFlight = null;
+    }
+
+    if (err) {
+      if (wasUncertain) {
+        ch.uncertainOpId = '';
+        ch.uncertainLabel = '';
+      }
+      dropQueuedChannelCommands(ch, 'คำสั่งก่อนหน้าล้มเหลว');
+      _lastSyncError = (err && (err.code || err.message)) ? String(err.code || err.message) : 'WRITE_FAILED';
+      updateControlsLock();
+      updateConnBadge();
+      showBanner('err', 'ส่งคำสั่งไม่สำเร็จ (' + _lastSyncError + ') ดึงค่าจริงกลับแล้ว');
+      addLog('err', prefix + 'ส่งล้มเหลว: ' + (opts.label || opts.logType || 'CMD'));
+      stateRef.once('value', function(s) {
+        if (_sessionEpoch === epoch && _activeUid === uidVal) {
+          applySnapshotToChannel(ch, s.val(), 'once', originListenerSeq);
+        }
+      }, function() {
+        if (ch === fb) renderLive(); else renderLive2();
+      });
+      return;
+    }
+
+    // !committed
+    if (wasUncertain) {
+      ch.uncertainOpId = '';
+      ch.uncertainLabel = '';
+    }
+    if (snap) applySnapshotToChannel(ch, snap.val(), 'ack', originListenerSeq);
+    updateControlsLock();
+    updateConnBadge();
+    if (abortReason === 'round_mismatch' || abortReason === 'stale' || roundDelta !== 0) {
+      dropQueuedChannelCommands(ch, 'สถานะรอบเวลาหรือการเชื่อมต่อเปลี่ยนไปแล้ว');
+      showBanner('warn', 'ยกเลิกคำสั่งเก่า เพราะสถานะรอบเวลาเปลี่ยนไปแล้ว');
+      addLog('err', prefix + 'ยกเลิกคำสั่งรอบเก่า: ' + (opts.label || opts.logType || 'CMD'));
+      return;
+    }
+    // Note: if cmd === 'start' was noop because timer was already running on expectedRound, roundDelta was 0 so queue continues cleanly;
+    // if stop/reset had roundDelta 1, stop/reset always commits whenever expectedRound matches!
+    if (_pendingWrites === 0 && ch.cmdQueue.length === 0 && !ch.uncertainOpId && !_lastSyncError) {
+      hideBanner();
+    }
+    drainChannelQueue(ch);
+  }, false);
 }
 
-function applyCmd2(cmd){
-  if(!firebase.auth().currentUser||!db)return;
-
-  if(cmd==='start'){
-    const currentT = calcCurrentTime2();
-    fb2.running=true; fb2.timeLeft=currentT; fb2.updatedAt=null; fb2.tLeft=currentT;
-    renderLive2();
-    timerRef2('command').set(cmd);
-    pushTimerState2(true, currentT, fb2.defT);
-    if(!_liveInterval2) _startLiveInterval2();
-
-  } else if(cmd==='pause'){
-    const currentT = calcCurrentTime2();
-    fb2.running=false; fb2.timeLeft=currentT; fb2.updatedAt=null; fb2.tLeft=currentT;
-    if(_liveInterval2){ clearInterval(_liveInterval2); _liveInterval2=null; }
-    renderLive2();
-    timerRef2('command').set(cmd);
-    pushTimerState2(false, currentT, fb2.defT);
-
-  } else if(cmd==='reset' || cmd==='stop'){
-    fb2.running=false; fb2.timeLeft=fb2.defT; fb2.updatedAt=null; fb2.tLeft=fb2.defT;
-    if(_liveInterval2){ clearInterval(_liveInterval2); _liveInterval2=null; }
-    renderLive2();
-    timerRef2('command').set(cmd);
-    pushTimerState2(false, fb2.defT, fb2.defT);
+function calcBaseLiveLeft(base) {
+  if (base.isRunning && typeof base.updatedAt === 'number' && Number.isFinite(base.updatedAt)) {
+    const elapsed = Math.max(0, Math.floor((serverNow() - base.updatedAt) / 1000));
+    return Math.max(-MAXNEG, base.timeLeft - elapsed);
   }
+  return Math.max(-MAXNEG, base.timeLeft);
 }
 
-function sendCmd2(cmd){
-  if(!firebase.auth().currentUser)return;
-  applyCmd2(cmd);
-}
+function runChannelCmd(ch, cmd, logType, logDetail) {
+  if (!VALID_CTRL_SET.has(cmd)) return;
+  const hasPending = !!ch.inFlight || ch.cmdQueue.length > 0;
+  if (!hasPending) {
+    if (cmd === 'start' && ch.hydrated && ch.running) return;
+    if (cmd === 'pause' && ch.hydrated && !ch.running) return;
+  }
 
-function applyCustomTime2(){
-  if(!firebase.auth().currentUser)return;
-  const h=+document.getElementById('t2HH').value||0,
-        m=+document.getElementById('t2MM').value||0,
-        s=+document.getElementById('t2SS').value||0;
-  const t=h*3600+m*60+s; if(t<=0)return;
-  if(_liveInterval2){ clearInterval(_liveInterval2); _liveInterval2=null; }
-  fb2.defT=t; fb2.tLeft=t; fb2.running=false;
-  fb2.timeLeft=t; fb2.updatedAt=null;
-  renderLive2();
-  timerRef2('command').set('set_'+t);
-  pushTimerState2(false, t, t);
-}
-
-function setPreset(sec, el){
-  if(!firebase.auth().currentUser)return;
-  if(_liveInterval){ clearInterval(_liveInterval); _liveInterval=null; }
-  fb.defT=sec; fb.tLeft=sec; fb.running=false;
-  fb.timeLeft=sec; fb.updatedAt=null;
-  renderLive();
-  document.querySelectorAll('.pre-chip').forEach(function(b){b.classList.remove('active');});
-  if(el) el.classList.add('active');
-  timerRef('command').set('set_'+sec);
-  pushTimerState(false, sec, sec);
-  addLog('set', hms(sec));
-}
-
-function applyCustomTime(){
-  if(!firebase.auth().currentUser)return;
-  const h=+document.getElementById('tHH').value||0,
-        m=+document.getElementById('tMM').value||0,
-        s=+document.getElementById('tSS').value||0;
-  const t=h*3600+m*60+s; if(t<=0)return;
-  if(_liveInterval){ clearInterval(_liveInterval); _liveInterval=null; }
-  fb.defT=t; fb.tLeft=t; fb.running=false;
-  fb.timeLeft=t; fb.updatedAt=null;
-  renderLive();
-  document.querySelectorAll('.pre-chip').forEach(function(b){b.classList.remove('active');});
-  timerRef('command').set('set_'+t);
-  pushTimerState(false, t, t);
-  addLog('set', hms(t));
-}
-
-function adjustTime(d){
-  if(!firebase.auth().currentUser)return;
-  const currentT = calcCurrentTime();
-  let newT;
-  if(d>0){ newT=currentT+d; fb.defT=Math.max(fb.defT,newT); }
-  else   { newT=Math.max(currentT+d,-MAXNEG); }
-  fb.tLeft=newT; fb.timeLeft=newT;
-  if(fb.running) fb.updatedAt=Date.now();
-  renderLive();
-  const cmd=d>0?'add_'+d:'sub_'+(-d)+'_'+Date.now();
-  timerRef('command').set(cmd);
-  pushTimerState(fb.running, newT, fb.defT);
-  addLog(d>0?'add':'sub',(d>0?'+':'')+d+'s');
-}
-
-/* ═══ LOG ═══ */
-let logEmpty=true;
-const LICO={start:'▶',pause:'⏸',reset:'↺',stop:'■',set:'🕐',add:'＋',sub:'－',custom:'⚡'};
-const LLAB={start:'START',pause:'PAUSE',reset:'RESET',stop:'STOP',set:'SET',add:'ADD',sub:'SUB',custom:'CUSTOM'};
-function addLog(t,d){
-  const ll=document.getElementById('logList');
-  if(logEmpty){ll.innerHTML='';logEmpty=false;}
-  const now=new Date(),ts=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
-  const el=document.createElement('div');el.className='log-item li-'+(t||'custom');
-  el.innerHTML='<span class="lt">'+ts+'</span><span class="lm">'+(LICO[t]||'⚡')+' '+(LLAB[t]||t)+(d?' <span style="color:var(--muted)">'+d+'</span>':'')+' </span>';
-  ll.insertBefore(el,ll.firstChild);
-  while(ll.children.length>60)ll.removeChild(ll.lastChild);
-}
-function hms(s){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;return h>0?h+'h'+m+'m':m>0?m+'m'+ss+'s':ss+'s';}
-
-/* ═══ GRID SIZE ═══ */
-let gridCols=6;
-function setGridCols(n){
-  // บันทึก shortcuts หน้าปัจจุบันก่อนเปลี่ยนหน้า
-  if(gridCols !== n && firebase.auth().currentUser) _detachPageListener();
-  gridCols=n;
-  document.getElementById('scGrid').style.setProperty('--cols',n);
-  document.querySelectorAll('.gs').forEach(function(b){b.classList.toggle('on',+b.dataset.c===n);});
-  savePref();
-  // โหลด shortcuts ของหน้าใหม่
-  if(firebase.auth().currentUser) loadPageShortcuts();
-}
-
-/* ═══ SHORTCUTS DATA ═══ */
-let shortcuts=[], editMode=false, dragFrom=-1, ctxId=null;
-const PREF='kk_pref_v2';
-let _pageRef=null, _pageListening=false, _ignoreNextSnap=false;
-
-/* path แยกตาม cols หน้า: users/{uid}/shortcuts_page_{1-6} */
-function pageRef(){
-  const user=firebase.auth().currentUser;
-  if(!user||!db)return null;
-  return db.ref('users/'+user.uid+'/shortcuts_page_'+gridCols);
-}
-
-function loadData(){
-  const user=firebase.auth().currentUser;
-  if(!user)return;
-  try{const p=JSON.parse(localStorage.getItem(PREF)||'{}');if(p.cols)gridCols=p.cols;}catch(e){}
-  // sync UI cols
-  document.getElementById('scGrid').style.setProperty('--cols',gridCols);
-  document.querySelectorAll('.gs').forEach(function(b){b.classList.toggle('on',+b.dataset.c===gridCols);});
-  loadPageShortcuts();
-}
-
-function _detachPageListener(){
-  if(_pageRef){ _pageRef.off(); _pageRef=null; }
-  _pageListening=false;
-}
-
-function loadPageShortcuts(){
-  _detachPageListener();
-  shortcuts=[];
-  _pageRef=pageRef();
-  if(!_pageRef)return;
-  _pageListening=true;
-  _pageRef.on('value',function(snap){
-    if(_ignoreNextSnap){_ignoreNextSnap=false;return;}
-    const val=snap.val();
-    if(val&&Array.isArray(val)&&val.length){
-      shortcuts=val; renderGrid();
-    } else if(!shortcuts.length){
-      seedDefaults();
+  enqueueChannelTransaction(ch, {
+    label: cmd.toUpperCase(),
+    logType: logType || cmd,
+    logDetail: logDetail || '',
+    cmdMirror: cmd,
+    roundDelta: (cmd === 'stop' || cmd === 'reset') ? 1 : 0,
+    mutate: function(base, expectedRound, setAbort) {
+      if (base.round !== expectedRound) {
+        setAbort('round_mismatch');
+        return;
+      }
+      if (cmd === 'start') {
+        if (base.isRunning) { setAbort('noop'); return; }
+        return {
+          defaultTime: base.defaultTime,
+          timeLeft:    base.timeLeft,
+          isRunning:   true,
+          phase:       'running',
+          round:       base.round,
+          rev:         base.rev + 1,
+          updatedAt:   firebase.database.ServerValue.TIMESTAMP
+        };
+      }
+      if (cmd === 'pause') {
+        if (!base.isRunning) { setAbort('noop'); return; }
+        const curLeft = calcBaseLiveLeft(base);
+        return {
+          defaultTime: base.defaultTime,
+          timeLeft:    curLeft,
+          isRunning:   false,
+          phase:       'paused',
+          round:       base.round,
+          rev:         base.rev + 1,
+          updatedAt:   firebase.database.ServerValue.TIMESTAMP
+        };
+      }
+      if (cmd === 'stop' || cmd === 'reset') {
+        const nextPhase = cmd === 'stop' ? 'stopped' : 'ready';
+        return {
+          defaultTime: base.defaultTime,
+          timeLeft:    base.defaultTime,
+          isRunning:   false,
+          phase:       nextPhase,
+          round:       base.round + 1,
+          rev:         base.rev + 1,
+          updatedAt:   firebase.database.ServerValue.TIMESTAMP
+        };
+      }
+      setAbort('invalid_cmd');
+      return;
     }
   });
 }
 
-function saveData(){
-  const user=firebase.auth().currentUser;
-  if(!user||!_pageRef)return;
-  _ignoreNextSnap=true;
-  _pageRef.set(shortcuts);
+function parsePositiveSeconds(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < 1 || n > MAX_INPUT_SEC) return null;
+  return n;
 }
-function savePref(){localStorage.setItem(PREF,JSON.stringify({cols:gridCols}));}
 
-function seedDefaults(){
-  shortcuts=[
-    {id:uid(),label:'START',   sub:'เริ่มจับเวลา', cmdType:'control',cmdValue:'start', icon:'▶',color:'#00ff88'},
-    {id:uid(),label:'PAUSE',   sub:'หยุดชั่วคราว', cmdType:'control',cmdValue:'pause', icon:'⏸',color:'#ffd700'},
-    {id:uid(),label:'RESET',   sub:'รีเซ็ต',       cmdType:'control',cmdValue:'reset', icon:'↺',color:'#7ee8fa'},
-    {id:uid(),label:'STOP',    sub:'หยุด',         cmdType:'control',cmdValue:'stop',  icon:'■',color:'#ff4444'},
-    {id:uid(),label:'5 นาที',  sub:'ตั้งเวลา',     cmdType:'set',    cmdValue:'300',   icon:'🕐',color:'#ff80ab'},
-    {id:uid(),label:'10 นาที', sub:'ตั้งเวลา',     cmdType:'set',    cmdValue:'600',   icon:'🕐',color:'#c084fc'},
-    {id:uid(),label:'＋1 นาที',sub:'เพิ่มเวลา',    cmdType:'add',    cmdValue:'60',    icon:'＋',color:'#34d399'},
-    {id:uid(),label:'－1 นาที',sub:'ลดเวลา',       cmdType:'sub',    cmdValue:'60',    icon:'－',color:'#f472b6'},
+function parseHMSInputs(hId, mId, sId) {
+  const hRaw = document.getElementById(hId).value;
+  const mRaw = document.getElementById(mId).value;
+  const sRaw = document.getElementById(sId).value;
+  const h = hRaw === '' ? 0 : Number(hRaw);
+  const m = mRaw === '' ? 0 : Number(mRaw);
+  const s = sRaw === '' ? 0 : Number(sRaw);
+  if (!Number.isInteger(h) || h < 0 || h > 23) return null;
+  if (!Number.isInteger(m) || m < 0 || m > 59) return null;
+  if (!Number.isInteger(s) || s < 0 || s > 59) return null;
+  const total = h * 3600 + m * 60 + s;
+  if (total < 1 || total > MAX_INPUT_SEC) return null;
+  return total;
+}
+
+function runChannelSet(ch, sec, chipEl, customDetail) {
+  const validSec = parsePositiveSeconds(sec);
+  if (!validSec) {
+    showBanner('err', 'เวลาที่ตั้งต้องเป็นจำนวนเต็มตั้งแต่ 1 วินาที ถึง 23:59:59');
+    return;
+  }
+  enqueueChannelTransaction(ch, {
+    label: 'SET ' + hms(validSec),
+    logType: 'set',
+    logDetail: customDetail || hms(validSec),
+    cmdMirror: 'set_' + validSec,
+    roundDelta: 1,
+    onSuccess: function() {
+      if (!ch.isSecond) {
+        document.querySelectorAll('.pre-chip').forEach(function(b) { b.classList.remove('active'); });
+        if (chipEl) chipEl.classList.add('active');
+      }
+    },
+    mutate: function(base, expectedRound, setAbort) {
+      if (base.round !== expectedRound) {
+        setAbort('round_mismatch');
+        return;
+      }
+      return {
+        defaultTime: validSec,
+        timeLeft:    validSec,
+        isRunning:   false,
+        phase:       'ready',
+        round:       base.round + 1,
+        rev:         base.rev + 1,
+        updatedAt:   firebase.database.ServerValue.TIMESTAMP
+      };
+    }
+  });
+}
+
+function runChannelAdjust(ch, delta, customDetail) {
+  const n = Number(delta);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n === 0 || Math.abs(n) > MAX_INPUT_SEC) {
+    showBanner('err', 'ค่าปรับเวลาต้องเป็นจำนวนเต็มที่ไม่เป็นศูนย์');
+    return;
+  }
+  enqueueChannelTransaction(ch, {
+    label: (n > 0 ? '+' : '') + n + 's',
+    logType: n > 0 ? 'add' : 'sub',
+    logDetail: customDetail || ((n > 0 ? '+' : '') + n + 's'),
+    cmdMirror: n > 0 ? ('add_' + n) : ('sub_' + (-n)),
+    mutate: function(base, expectedRound, setAbort) {
+      if (base.round !== expectedRound) { setAbort('round_mismatch'); return; }
+      const curLeft = calcBaseLiveLeft(base);
+      const newLeft = n > 0
+        ? Math.min(MAX_TIMER_SEC, curLeft + n)
+        : Math.max(-MAXNEG, curLeft + n);
+      const newDef = n > 0 ? Math.max(base.defaultTime, newLeft) : base.defaultTime;
+      const nextPhase = base.isRunning ? 'running' : (newLeft < newDef ? 'paused' : base.phase);
+      return {
+        defaultTime: newDef,
+        timeLeft:    newLeft,
+        isRunning:   base.isRunning,
+        phase:       nextPhase,
+        round:       base.round,
+        rev:         base.rev + 1,
+        updatedAt:   firebase.database.ServerValue.TIMESTAMP
+      };
+    }
+  });
+}
+
+/* ═══ PUBLIC CONTROLLER FUNCTIONS (Timer 1 & Timer 2) ═══ */
+function applyCmd(cmd, logType, logDetail) { runChannelCmd(fb, cmd, logType, logDetail); }
+function sendCmd(cmd) { applyCmd(cmd); }
+function setPreset(sec, el) { runChannelSet(fb, sec, el); }
+function applyCustomTime() {
+  const t = parseHMSInputs('tHH', 'tMM', 'tSS');
+  if (!t) {
+    showBanner('err', 'กรุณากรอกเวลาเป็นจำนวนเต็ม ตั้งแต่ 00:00:01 ถึง 23:59:59');
+    return;
+  }
+  runChannelSet(fb, t, null);
+}
+function adjustTime(d) { runChannelAdjust(fb, d); }
+
+function applyCmd2(cmd, logType, logDetail) { runChannelCmd(fb2, cmd, logType, logDetail); }
+function sendCmd2(cmd) { applyCmd2(cmd); }
+function setPreset2(sec) { runChannelSet(fb2, sec, null); }
+function applyCustomTime2() {
+  const t = parseHMSInputs('t2HH', 't2MM', 't2SS');
+  if (!t) {
+    showBanner('err', 'กรุณากรอกเวลาพรีเซนต์เป็นจำนวนเต็ม ตั้งแต่ 00:00:01 ถึง 23:59:59');
+    return;
+  }
+  runChannelSet(fb2, t, null);
+}
+function adjustTime2(d) { runChannelAdjust(fb2, d); }
+
+/* ═══ LOG (DOM-Safe, Zero innerHTML) ═══ */
+let logEmpty = true;
+const LICO = {start:'▶',pause:'⏸',reset:'↺',stop:'■',set:'🕐',add:'＋',sub:'－',custom:'⚡',err:'⚠'};
+const LLAB = {start:'START',pause:'PAUSE',reset:'RESET',stop:'STOP',set:'SET',add:'ADD',sub:'SUB',custom:'CUSTOM',err:'ERROR'};
+
+function resetLogUI() {
+  const ll = document.getElementById('logList');
+  if (!ll) return;
+  while (ll.firstChild) ll.removeChild(ll.firstChild);
+  const empty = document.createElement('div');
+  empty.className = 'log-item';
+  empty.style.justifyContent = 'center';
+  empty.style.color = 'var(--muted)';
+  empty.style.fontSize = '9px';
+  empty.textContent = '— waiting —';
+  ll.appendChild(empty);
+  logEmpty = true;
+}
+
+function addLog(t, d) {
+  const ll = document.getElementById('logList');
+  if (!ll) return;
+  if (logEmpty) {
+    while (ll.firstChild) ll.removeChild(ll.firstChild);
+    logEmpty = false;
+  }
+  const safeType = Object.prototype.hasOwnProperty.call(LICO, t) ? t : 'custom';
+  const now = new Date();
+  const ts = now.getHours().toString().padStart(2, '0') + ':' +
+             now.getMinutes().toString().padStart(2, '0') + ':' +
+             now.getSeconds().toString().padStart(2, '0');
+
+  const el = document.createElement('div');
+  el.className = 'log-item li-' + safeType;
+
+  const lt = document.createElement('span');
+  lt.className = 'lt';
+  lt.textContent = ts;
+
+  const lm = document.createElement('span');
+  lm.className = 'lm';
+  lm.textContent = LICO[safeType] + ' ' + LLAB[safeType];
+
+  if (d !== undefined && d !== null && String(d) !== '') {
+    lm.appendChild(document.createTextNode(' '));
+    const ld = document.createElement('span');
+    ld.className = 'ld';
+    ld.textContent = String(d);
+    lm.appendChild(ld);
+  }
+
+  el.appendChild(lt);
+  el.appendChild(lm);
+  ll.insertBefore(el, ll.firstChild);
+  while (ll.children.length > 60) ll.removeChild(ll.lastChild);
+}
+
+function hms(s) {
+  const sec = Math.max(0, Math.trunc(Number(s) || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  if (h > 0) return h + 'h' + m + 'm' + (ss > 0 ? ss + 's' : '');
+  if (m > 0) return m + 'm' + (ss > 0 ? ss + 's' : '');
+  return ss + 's';
+}
+
+/* ═══ CUSTOM COMMAND PARSER ═══ */
+function parseCustomCommand(raw) {
+  if (typeof raw !== 'string') return null;
+  let str = raw.trim().toLowerCase();
+  if (!str) return null;
+
+  let target = 'timer';
+  if (str.indexOf('t2:') === 0) {
+    target = 'timer2';
+    str = str.slice(3).trim();
+  } else if (str.indexOf('timer2:') === 0) {
+    target = 'timer2';
+    str = str.slice(7).trim();
+  }
+
+  if (VALID_CTRL_SET.has(str)) {
+    return { target: target, action: 'control', value: str };
+  }
+  let m = /^set_(\d+)$/.exec(str);
+  if (m) {
+    const sec = parsePositiveSeconds(Number(m[1]));
+    return sec ? { target: target, action: 'set', value: sec } : null;
+  }
+  m = /^(?:add_|\+)(\d+)$/.exec(str);
+  if (m) {
+    const sec = parsePositiveSeconds(Number(m[1]));
+    return sec ? { target: target, action: 'add', value: sec } : null;
+  }
+  m = /^(?:sub_|-)(\d+)(?:_\d+)?$/.exec(str);
+  if (m) {
+    const sec = parsePositiveSeconds(Number(m[1]));
+    return sec ? { target: target, action: 'sub', value: sec } : null;
+  }
+  return null;
+}
+
+/* ═══ SHORTCUTS PAGE & COLS (Separated + Per-ID Storage) ═══ */
+let gridCols = 6;
+let currentPage = 1;
+let shortcuts = [];
+let editMode = false;
+let dragFrom = -1;
+let ctxId = null;
+const PREF = 'kk_pref_v3';
+const LEGACY_PREF = 'kk_pref_v2';
+let _pageRef = null;
+let _pageSub = null;
+let _legacyPageRef = null;
+let _shortcutsHydrated = false;
+let _shortcutsWritable = false;
+
+function syncPageColsUI() {
+  const g = document.getElementById('scGrid');
+  if (g) g.style.setProperty('--cols', gridCols);
+  document.querySelectorAll('.gs').forEach(function(b) {
+    const c = Number(b.getAttribute('data-c'));
+    b.classList.toggle('on', c === gridCols);
+  });
+  document.querySelectorAll('.ps').forEach(function(b) {
+    const p = Number(b.getAttribute('data-p'));
+    b.classList.toggle('on', p === currentPage);
+  });
+}
+
+function savePref() {
+  try {
+    localStorage.setItem(PREF, JSON.stringify({ cols: gridCols, page: currentPage }));
+  } catch (e) {}
+}
+
+function loadPref() {
+  try {
+    const rawV3 = localStorage.getItem(PREF);
+    if (rawV3) {
+      const p = JSON.parse(rawV3);
+      if (Number.isInteger(p.cols) && p.cols >= 1 && p.cols <= 6) gridCols = p.cols;
+      if (Number.isInteger(p.page) && p.page >= 1 && p.page <= 6) currentPage = p.page;
+      return;
+    }
+    const rawV2 = localStorage.getItem(LEGACY_PREF);
+    if (rawV2) {
+      const p2 = JSON.parse(rawV2);
+      if (Number.isInteger(p2.cols) && p2.cols >= 1 && p2.cols <= 6) {
+        gridCols = p2.cols;
+        currentPage = p2.cols;
+      }
+    }
+  } catch (e) {}
+}
+
+function setGridCols(n) {
+  const cols = Number(n);
+  if (!Number.isInteger(cols) || cols < 1 || cols > 6) return;
+  gridCols = cols;
+  syncPageColsUI();
+  savePref();
+}
+
+function setShortcutPage(n) {
+  const p = Number(n);
+  if (!Number.isInteger(p) || p < 1 || p > 6) return;
+  if (currentPage === p && _pageSub) return;
+  currentPage = p;
+  syncPageColsUI();
+  savePref();
+  if (_activeUid) loadPageShortcuts();
+}
+
+function pageRef() {
+  if (!_activeUid || !db) return null;
+  return db.ref('users/' + _activeUid + '/shortcuts_v2/page_' + currentPage);
+}
+
+function legacyPageRef() {
+  if (!_activeUid || !db) return null;
+  return db.ref('users/' + _activeUid + '/shortcuts_page_' + currentPage);
+}
+
+function _detachPageListener() {
+  if (_pageSub && _pageSub.ref) {
+    _pageSub.ref.off('value', _pageSub.fn);
+  }
+  _pageSub = null;
+  _pageRef = null;
+  _legacyPageRef = null;
+  _shortcutsHydrated = false;
+  _shortcutsWritable = false;
+}
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function defaultShortcutsArray() {
+  return [
+    {id:'def_start',  order:1000, label:'START',    sub:'เริ่มจับเวลา', cmdType:'control', cmdValue:'start', icon:'▶',  color:'#00ff88'},
+    {id:'def_pause',  order:2000, label:'PAUSE',    sub:'หยุดชั่วคราว', cmdType:'control', cmdValue:'pause', icon:'⏸',  color:'#ffd700'},
+    {id:'def_reset',  order:3000, label:'RESET',    sub:'รีเซ็ต',       cmdType:'control', cmdValue:'reset', icon:'↺',  color:'#7ee8fa'},
+    {id:'def_stop',   order:4000, label:'STOP',     sub:'หยุด',         cmdType:'control', cmdValue:'stop',  icon:'■',  color:'#ff4444'},
+    {id:'def_set300', order:5000, label:'5 นาที',   sub:'ตั้งเวลา',     cmdType:'set',     cmdValue:'300',   icon:'🕐', color:'#ff80ab'},
+    {id:'def_set600', order:6000, label:'10 นาที',  sub:'ตั้งเวลา',     cmdType:'set',     cmdValue:'600',   icon:'🕐', color:'#c084fc'},
+    {id:'def_add60',  order:7000, label:'＋1 นาที', sub:'เพิ่มเวลา',    cmdType:'add',     cmdValue:'60',    icon:'＋', color:'#34d399'},
+    {id:'def_sub60',  order:8000, label:'－1 นาที', sub:'ลดเวลา',       cmdType:'sub',     cmdValue:'60',    icon:'－', color:'#f472b6'}
   ];
-  saveData(); renderGrid();
 }
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 
-/* ═══ BUILD CMD ═══ */
-function buildCmd(sc){
-  if(sc.cmdType==='control')return sc.cmdValue;
-  if(sc.cmdType==='set')    return 'set_'+sc.cmdValue;
-  if(sc.cmdType==='add')    return 'add_'+sc.cmdValue;
-  if(sc.cmdType==='sub')    return 'sub_'+sc.cmdValue+'_'+Date.now();
-  if(sc.cmdType==='custom') return sc.cmdValue;
+function arrayToPagePayload(arr) {
+  const items = Object.create(null);
+  const seenIds = new Set();
+  arr.forEach(function(item, idx) {
+    let baseId = (item && typeof item.id === 'string' && item.id.trim()) ? item.id.trim().slice(0, 56) : ('sc_' + idx);
+    baseId = baseId.replace(/[.#$\[\]\/]/g, '_');
+    if (!baseId || baseId === '_meta' || baseId === 'items') baseId = 'sc_' + idx;
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (seenIds.has(uniqueId)) {
+      uniqueId = baseId + '_' + suffix;
+      suffix++;
+    }
+    seenIds.add(uniqueId);
+    const norm = normalizeShortcut(Object.assign({}, item, { id: uniqueId }), uniqueId, idx);
+    if (norm) items[norm.id] = norm;
+  });
+  return {
+    _meta: { seeded: true, schema: 2, count: Object.keys(items).length },
+    items: items
+  };
+}
+
+function normalizeShortcut(raw, fallbackId, idx) {
+  if (!raw || typeof raw !== 'object') return null;
+  const rawId = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim().slice(0, 64) : String(fallbackId || uid());
+  const id = rawId.replace(/[.#$\[\]\/]/g, '_') || ('sc_' + idx);
+  const label = (typeof raw.label === 'string') ? raw.label.trim().slice(0, 22) : '';
+  if (!label) return null;
+  const sub = (typeof raw.sub === 'string') ? raw.sub.trim().slice(0, 22) : '';
+  const cmdType = (typeof raw.cmdType === 'string' && VALID_CMD_TYPE_SET.has(raw.cmdType)) ? raw.cmdType : 'control';
+  const cmdValue = (raw.cmdValue !== undefined && raw.cmdValue !== null) ? String(raw.cmdValue).trim().slice(0, 64) : '';
+  const icon = (typeof raw.icon === 'string' && raw.icon.trim()) ? raw.icon.trim().slice(0, 8) : '⚡';
+  const color = safeColor(raw.color);
+  const order = Number.isFinite(raw.order) ? Number(raw.order) : ((idx + 1) * 1000);
+  return {
+    id: id,
+    order: order,
+    label: label,
+    sub: sub,
+    cmdType: cmdType,
+    cmdValue: cmdValue,
+    icon: icon,
+    color: color
+  };
+}
+
+function parseShortcutsSnapshot(val) {
+  const list = [];
+  const seen = new Set();
+  let sourceCount = 0;
+  let needsRepair = false;
+
+  function append(raw, fallbackKey, itemKey) {
+    // Firebase can represent missing array positions with null.
+    if (raw == null) return;
+    const index = sourceCount++;
+    const item = normalizeShortcut(raw, fallbackKey, index);
+    if (!item) {
+      needsRepair = true;
+      return;
+    }
+    const originalId = item.id;
+    let suffix = 2;
+    while (seen.has(item.id)) item.id = originalId + '_' + suffix++;
+    seen.add(item.id);
+    if (itemKey !== undefined && item.id !== itemKey) needsRepair = true;
+    list.push(item);
+  }
+
+  let kind = 'uninitialized';
+  if (Array.isArray(val)) {
+    val.forEach(function(raw, idx) { append(raw, 'legacy_' + idx); });
+    kind = 'legacy_shape';
+  } else if (val && typeof val === 'object') {
+    if (val.items && typeof val.items === 'object') {
+      Object.keys(val.items).forEach(function(key) { append(val.items[key], key, key); });
+      kind = 'structured';
+    } else if (val._meta && val._meta.seeded === true) {
+      kind = 'intentionally_empty';
+    }
+    Object.keys(val).forEach(function(key) {
+      if (key === '_meta' || key === 'items') return;
+      if (val[key] && typeof val[key] === 'object') {
+        append(val[key], 'legacy_' + key);
+        needsRepair = true;
+      }
+    });
+    if (needsRepair) kind = 'mixed_shape';
+    list.sort(function(a, b) {
+      if (a.order !== b.order) return a.order - b.order;
+      return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0);
+    });
+  }
+  return { kind: kind, list: list, sourceCount: sourceCount };
+}
+
+function loadData() {
+  if (!_activeUid) return;
+  loadPref();
+  syncPageColsUI();
+  loadPageShortcuts();
+}
+
+function loadPageShortcuts() {
+  _detachPageListener();
+  shortcuts = [];
+  if (editMode) {
+    editMode = false;
+    const btn = document.getElementById('editBtn');
+    const seed = document.getElementById('seedBtn');
+    if (btn) { btn.textContent = '✏ EDIT'; btn.classList.remove('on'); }
+    if (seed) seed.classList.remove('show');
+  }
+  renderGrid();
+  updateControlsLock();
+  updateConnBadge();
+
+  if (!_activeUid || !db) return;
+  const uidVal = _activeUid;
+  const epoch = _sessionEpoch;
+  const pageNum = currentPage;
+  const ref = pageRef();
+  const legRef = legacyPageRef();
+  if (!ref) return;
+  _pageRef = ref;
+  _legacyPageRef = legRef;
+  let migrationInFlight = false;
+
+  const onVal = function(snap) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+    const raw = snap.val();
+    const parsed = parseShortcutsSnapshot(raw);
+
+    if (parsed.kind === 'uninitialized') {
+      _shortcutsHydrated = false;
+      _shortcutsWritable = false;
+      updateControlsLock();
+      updateConnBadge();
+
+      if (!_isConnected) {
+        shortcuts = defaultShortcutsArray();
+        _shortcutsHydrated = true;
+        renderGrid();
+        updateControlsLock();
+        updateConnBadge();
+        return;
+      }
+      if (migrationInFlight) return;
+      migrationInFlight = true;
+
+      const seedFromList = function(sourceList, isIntentionalEmpty, expectedCount) {
+        const targetPayload = isIntentionalEmpty
+          ? { _meta: { seeded: true, schema: 2, count: 0 } }
+          : arrayToPagePayload(sourceList);
+        const migratedCount = targetPayload.items ? Object.keys(targetPayload.items).length : 0;
+        if (!isIntentionalEmpty && expectedCount > 0 && migratedCount !== expectedCount) {
+          migrationInFlight = false;
+          _lastSyncError = 'MIGRATION_COUNT_MISMATCH';
+          updateControlsLock();
+          updateConnBadge();
+          showBanner('err', 'ตรวจพบจำนวนปุ่มเดิมไม่ตรงกัน (' + migratedCount + '/' + expectedCount + ') บล็อกการเขียนทับอัตโนมัติ');
+          return;
+        }
+        ref.transaction(function(cur) {
+          if (cur !== null && cur !== undefined) return;
+          return targetPayload;
+        }, function(txErr) {
+          migrationInFlight = false;
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (txErr) {
+            _shortcutsHydrated = true;
+            _shortcutsWritable = false;
+            _lastSyncError = String(txErr.code || txErr.message || 'SHORTCUT_MIGRATE_ERR');
+            updateControlsLock();
+            updateConnBadge();
+            showBanner('err', 'ย้ายหรือสร้างชุดปุ่มลัดไม่สำเร็จ (' + _lastSyncError + ') ล็อกการแก้ไขชั่วคราว');
+          }
+        }, false);
+      };
+
+      if (legRef) {
+        legRef.once('value', function(legSnap) {
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          const ext = parseShortcutsSnapshot(legSnap.val());
+          if (ext.sourceCount > 0) {
+            shortcuts = ext.list;
+            renderGrid();
+            seedFromList(ext.list, false, ext.sourceCount);
+          } else if (ext.kind === 'intentionally_empty' || ext.kind === 'structured') {
+            shortcuts = [];
+            renderGrid();
+            seedFromList([], true, 0);
+          } else {
+            const defs = defaultShortcutsArray();
+            shortcuts = defs;
+            renderGrid();
+            seedFromList(defs, false, defs.length);
+          }
+        }, function(legErr) {
+          migrationInFlight = false;
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          _shortcutsHydrated = true;
+          _shortcutsWritable = false;
+          _lastSyncError = String((legErr && (legErr.code || legErr.message)) || 'LEGACY_READ_ERR');
+          updateControlsLock();
+          updateConnBadge();
+          showBanner('err', 'อ่านปุ่มลัดเดิมไม่สำเร็จ (' + _lastSyncError + ') ล็อกการแก้ไขเพื่อป้องกันข้อมูลสูญหาย');
+        });
+      } else {
+        const defs = defaultShortcutsArray();
+        seedFromList(defs, false, defs.length);
+      }
+      return;
+    }
+
+    if (parsed.kind === 'legacy_shape' || parsed.kind === 'mixed_shape') {
+      shortcuts = parsed.list;
+      _shortcutsHydrated = true;
+      _shortcutsWritable = false;
+      renderGrid();
+      updateControlsLock();
+      updateConnBadge();
+
+      if (_isConnected && !migrationInFlight) {
+        migrationInFlight = true;
+        let conflictDetected = false;
+        ref.transaction(function(cur) {
+          conflictDetected = false;
+          // If Firebase passes null on first speculative attempt before cache warms, return cur unchanged or wait for real server value
+          if (cur === null || cur === undefined) return cur;
+          const liveParsed = parseShortcutsSnapshot(cur);
+          // Abort cleanly if another tab already migrated/repaired this v2 path into clean structured or empty shape!
+          if (liveParsed.kind !== 'legacy_shape' && liveParsed.kind !== 'mixed_shape') {
+            return;
+          }
+          const cleanPayload = arrayToPagePayload(liveParsed.list);
+          const actualLen = Object.keys(cleanPayload.items || {}).length;
+          if (actualLen !== liveParsed.sourceCount) {
+            conflictDetected = true;
+            return;
+          }
+          return cleanPayload;
+        }, function(txErr, committed, txSnap) {
+          migrationInFlight = false;
+          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (txErr) {
+            _shortcutsWritable = false;
+            _lastSyncError = String(txErr.code || txErr.message || 'MIGRATE_WRITE_ERR');
+            updateControlsLock();
+            updateConnBadge();
+            showBanner('err', 'แปลงข้อมูลปุ่มลัดไม่สำเร็จ (' + _lastSyncError + ') ล็อกการแก้ไขเพื่อป้องกันปุ่มหาย');
+            return;
+          }
+          if (conflictDetected) {
+            _shortcutsWritable = false;
+            _lastSyncError = 'MIGRATION_ID_CONFLICT';
+            updateControlsLock();
+            updateConnBadge();
+            showBanner('err', 'ย้ายโครงสร้างปุ่มไม่สำเร็จ (จำนวน ID ไม่ตรง) ล็อกการแก้ไขเพื่อความปลอดภัย');
+            return;
+          }
+          if (!committed && txSnap) {
+            const afterParsed = parseShortcutsSnapshot(txSnap.val());
+            if (afterParsed.kind === 'structured' || afterParsed.kind === 'intentionally_empty') {
+              shortcuts = afterParsed.list;
+              _shortcutsHydrated = true;
+              _shortcutsWritable = true;
+              renderGrid();
+              updateControlsLock();
+              updateConnBadge();
+            }
+          }
+        }, false);
+      }
+      return;
+    }
+
+    shortcuts = parsed.list;
+    _shortcutsHydrated = true;
+    _shortcutsWritable = true;
+    renderGrid();
+    updateControlsLock();
+    updateConnBadge();
+  };
+
+  const onErr = function(err) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+    _shortcutsWritable = false;
+    _lastSyncError = (err && err.code) ? String(err.code) : 'SHORTCUT_READ_ERR';
+    updateControlsLock();
+    updateConnBadge();
+    showBanner('err', 'โหลดปุ่มลัดไม่สำเร็จ: ' + _lastSyncError);
+  };
+
+  _pageSub = { ref: ref, fn: onVal };
+  ref.on('value', onVal, onErr);
+}
+
+function writeShortcutUpdates(updates, actionDesc) {
+  if (!_activeUid || !_pageRef || !_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'กำลังซิงก์หรือย้ายข้อมูลหน้าปุ่มลัด กรุณารอจนเสร็จก่อนแก้ไข');
+    return false;
+  }
+  if (!_isConnected) {
+    showBanner('err', 'ออฟไลน์: ไม่สามารถบันทึกการแก้ไขปุ่มลัดได้ในขณะนี้');
+    return false;
+  }
+  const epoch = _sessionEpoch;
+  const uidVal = _activeUid;
+  _pendingWrites++;
+  updateConnBadge();
+  _pageRef.update(updates, function(err) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) {
+      updateConnBadge();
+      return;
+    }
+    _pendingWrites = Math.max(0, _pendingWrites - 1);
+    if (err) {
+      _lastSyncError = (err && (err.code || err.message)) ? String(err.code || err.message) : 'SHORTCUT_WRITE_ERR';
+      updateConnBadge();
+      showBanner('err', actionDesc + ' ไม่สำเร็จ (' + _lastSyncError + ')');
+      return;
+    }
+    _lastSyncError = '';
+    if (_pendingWrites === 0) hideBanner();
+    updateConnBadge();
+  });
+  return true;
+}
+
+function resetPageDefaults() {
+  if (!_activeUid || !_pageRef || !_isConnected || !_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('err', 'ต้องเชื่อมต่อและโหลดหน้าปุ่มลัดให้เสร็จก่อนรีเซ็ตปุ่มเริ่มต้น');
+    return;
+  }
+  if (typeof confirm === 'function' && !confirm('รีเซ็ตปุ่มลัดหน้านี้กลับเป็นชุดเริ่มต้น 8 ปุ่ม?')) return;
+  const payload = arrayToPagePayload(defaultShortcutsArray());
+  const epoch = _sessionEpoch;
+  const uidVal = _activeUid;
+  _pendingWrites++;
+  updateConnBadge();
+  _pageRef.set(payload, function(err) {
+    if (_sessionEpoch !== epoch || _activeUid !== uidVal) { updateConnBadge(); return; }
+    _pendingWrites = Math.max(0, _pendingWrites - 1);
+    if (err) {
+      _lastSyncError = String(err.code || err.message || 'RESET_ERR');
+      showBanner('err', 'รีเซ็ตปุ่มไม่สำเร็จ: ' + _lastSyncError);
+    } else {
+      _lastSyncError = '';
+      if (_pendingWrites === 0) hideBanner();
+    }
+    updateConnBadge();
+  });
+}
+
+function nextShortcutOrder() {
+  let maxOrd = 0;
+  shortcuts.forEach(function(s) {
+    if (Number.isFinite(s.order) && s.order > maxOrd) maxOrd = s.order;
+  });
+  return maxOrd + 1000;
 }
 
 /* ═══ RUN SHORTCUT ═══ */
-function runShortcut(id){
-  if(editMode)return;
-  const sc=shortcuts.find(function(s){return s.id===id;});
-  if(!sc||!firebase.auth().currentUser)return;
+function flashShortcutTile(id) {
+  const tiles = document.querySelectorAll('#scGrid .sc-btn');
+  for (let i = 0; i < tiles.length; i++) {
+    if (tiles[i].getAttribute('data-id') === id) {
+      const el = tiles[i];
+      el.classList.add('sc-flash');
+      setTimeout(function() { el.classList.remove('sc-flash'); }, 230);
+      break;
+    }
+  }
+}
 
-  if(sc.cmdType==='control'){
+function runShortcut(id) {
+  if (editMode) return;
+  const sc = shortcuts.find(function(s) { return s.id === id; });
+  if (!sc || !_activeUid) return;
+
+  if (sc.cmdType === 'control') {
+    if (!VALID_CTRL_SET.has(sc.cmdValue)) {
+      showBanner('err', 'ปุ่มลัดมีคำสั่งควบคุมไม่ถูกต้อง: ' + sc.cmdValue);
+      return;
+    }
     applyCmd(sc.cmdValue, sc.cmdValue, sc.label);
-  } else if(sc.cmdType==='set'){
-    setPreset(+sc.cmdValue, null);
-  } else if(sc.cmdType==='add'){
-    adjustTime(+sc.cmdValue);
-  } else if(sc.cmdType==='sub'){
-    adjustTime(-(+sc.cmdValue));
-  } else if(sc.cmdType==='custom'){
-    // custom string command — push raw
-    timerRef('command').set(sc.cmdValue);
-    addLog('custom', sc.label);
+  } else if (sc.cmdType === 'set') {
+    const sec = parsePositiveSeconds(Number(sc.cmdValue));
+    if (!sec) {
+      showBanner('err', 'ปุ่มลัด "' + sc.label + '" มีค่าเวลาไม่ถูกต้อง (ต้องมากกว่า 0 วินาที)');
+      addLog('err', 'ค่าเวลาปุ่มลัดไม่ถูกต้อง: ' + sc.label);
+      return;
+    }
+    runChannelSet(fb, sec, null, sc.label + ' (' + hms(sec) + ')');
+  } else if (sc.cmdType === 'add') {
+    const addSec = parsePositiveSeconds(Number(sc.cmdValue));
+    if (!addSec) {
+      showBanner('err', 'ปุ่มลัด "' + sc.label + '" มีค่าเพิ่มเวลาไม่ถูกต้อง');
+      return;
+    }
+    runChannelAdjust(fb, addSec, sc.label + ' (+' + addSec + 's)');
+  } else if (sc.cmdType === 'sub') {
+    const subSec = parsePositiveSeconds(Number(sc.cmdValue));
+    if (!subSec) {
+      showBanner('err', 'ปุ่มลัด "' + sc.label + '" มีค่าลดเวลาไม่ถูกต้อง');
+      return;
+    }
+    runChannelAdjust(fb, -subSec, sc.label + ' (-' + subSec + 's)');
+  } else if (sc.cmdType === 'custom') {
+    const parsed = parseCustomCommand(sc.cmdValue);
+    if (!parsed) {
+      showBanner('err', 'ไม่รองรับคำสั่ง Custom: "' + sc.cmdValue + '"');
+      addLog('err', 'คำสั่ง Custom ไม่รู้จัก: ' + sc.cmdValue);
+      return;
+    }
+    const targetCh = parsed.target === 'timer2' ? fb2 : fb;
+    if (parsed.action === 'control') {
+      runChannelCmd(targetCh, parsed.value, parsed.value, sc.label);
+    } else if (parsed.action === 'set') {
+      runChannelSet(targetCh, parsed.value, null, sc.label + ' (' + hms(parsed.value) + ')');
+    } else if (parsed.action === 'add') {
+      runChannelAdjust(targetCh, parsed.value, sc.label + ' (+' + parsed.value + 's)');
+    } else if (parsed.action === 'sub') {
+      runChannelAdjust(targetCh, -parsed.value, sc.label + ' (-' + parsed.value + 's)');
+    }
   }
 
-  const el=document.querySelector('[data-id="'+id+'"]');
-  if(el){el.classList.add('sc-flash');setTimeout(function(){el.classList.remove('sc-flash');},230);}
+  flashShortcutTile(id);
 }
 
-/* ═══ RENDER GRID ═══ */
-function renderGrid(){
-  const g=document.getElementById('scGrid'); g.innerHTML='';
-  shortcuts.forEach(function(sc,idx){
-    const btn=document.createElement('div');
-    btn.className='sc-btn'+(editMode?' sc-ed':'');
-    btn.setAttribute('data-id',sc.id);
-    btn.setAttribute('data-idx',idx);
-    btn.style.setProperty('--bc',sc.color||'#7ee8fa');
-    btn.setAttribute('draggable',editMode?'true':'false');
-    btn.addEventListener('click',function(){runShortcut(sc.id);});
-    btn.addEventListener('contextmenu',function(e){e.preventDefault();ctxId=sc.id;showCtx(e.clientX,e.clientY);});
-    btn.addEventListener('dragstart',function(e){dragFrom=idx;e.dataTransfer.effectAllowed='move';});
-    btn.addEventListener('dragover', function(e){e.preventDefault();btn.classList.add('drag-over');});
-    btn.addEventListener('dragleave',function(){btn.classList.remove('drag-over');});
-    btn.addEventListener('drop',     function(e){e.preventDefault();btn.classList.remove('drag-over');doSwap(dragFrom,idx);});
-    btn.innerHTML=
-      '<div class="sc-num">'+(idx+1)+'</div>'+
-      '<div class="sc-icon">'+(sc.icon||'⚡')+'</div>'+
-      '<div class="sc-label">'+(sc.label||'')+'</div>'+
-      (sc.sub?'<div class="sc-sub">'+sc.sub+'</div>':'')+
-      '<div class="sc-ov">'+
-        '<div class="ov-row">'+
-          '<div class="ov-btn ov-drag" onmousedown="event.stopPropagation()">⠿</div>'+
-          '<div class="ov-btn ov-edit" onclick="event.stopPropagation();openModal(\''+sc.id+'\')">✏</div>'+
-          '<div class="ov-btn ov-del"  onclick="event.stopPropagation();delBtn(\''+sc.id+'\')">✕</div>'+
-        '</div>'+
-        '<div class="ov-name">'+sc.label+'</div>'+
-      '</div>';
+/* ═══ RENDER GRID (100% DOM API, Zero innerHTML / Inline Handler XSS) ═══ */
+function renderGrid() {
+  const g = document.getElementById('scGrid');
+  if (!g) return;
+  while (g.firstChild) g.removeChild(g.firstChild);
+
+  shortcuts.forEach(function(sc, idx) {
+    const btn = document.createElement('div');
+    btn.className = 'sc-btn' + (editMode ? ' sc-ed' : '');
+    btn.setAttribute('data-id', sc.id);
+    btn.setAttribute('data-idx', String(idx));
+    btn.style.setProperty('--bc', safeColor(sc.color));
+    btn.setAttribute('draggable', editMode ? 'true' : 'false');
+
+    btn.addEventListener('click', function() { runShortcut(sc.id); });
+    btn.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      ctxId = sc.id;
+      showCtx(e.clientX, e.clientY);
+    });
+    btn.addEventListener('dragstart', function(e) {
+      dragFrom = idx;
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    });
+    btn.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      btn.classList.add('drag-over');
+    });
+    btn.addEventListener('dragleave', function() {
+      btn.classList.remove('drag-over');
+    });
+    btn.addEventListener('drop', function(e) {
+      e.preventDefault();
+      btn.classList.remove('drag-over');
+      doSwap(dragFrom, idx);
+    });
+
+    const numEl = document.createElement('div');
+    numEl.className = 'sc-num';
+    numEl.textContent = String(idx + 1);
+    btn.appendChild(numEl);
+
+    const iconEl = document.createElement('div');
+    iconEl.className = 'sc-icon';
+    iconEl.textContent = sc.icon || '⚡';
+    btn.appendChild(iconEl);
+
+    const lblEl = document.createElement('div');
+    lblEl.className = 'sc-label';
+    lblEl.textContent = sc.label || '';
+    btn.appendChild(lblEl);
+
+    if (sc.sub) {
+      const subEl = document.createElement('div');
+      subEl.className = 'sc-sub';
+      subEl.textContent = sc.sub;
+      btn.appendChild(subEl);
+    }
+
+    const ov = document.createElement('div');
+    ov.className = 'sc-ov';
+
+    const ovRow = document.createElement('div');
+    ovRow.className = 'ov-row';
+
+    const dragBtn = document.createElement('div');
+    dragBtn.className = 'ov-btn ov-drag';
+    dragBtn.textContent = '⠿';
+    dragBtn.addEventListener('mousedown', function(e) { e.stopPropagation(); });
+
+    const editBtnEl = document.createElement('div');
+    editBtnEl.className = 'ov-btn ov-edit';
+    editBtnEl.textContent = '✏';
+    editBtnEl.addEventListener('click', function(e) {
+      e.stopPropagation();
+      openModal(sc.id);
+    });
+
+    const delBtnEl = document.createElement('div');
+    delBtnEl.className = 'ov-btn ov-del';
+    delBtnEl.textContent = '✕';
+    delBtnEl.addEventListener('click', function(e) {
+      e.stopPropagation();
+      delBtn(sc.id);
+    });
+
+    ovRow.appendChild(dragBtn);
+    ovRow.appendChild(editBtnEl);
+    ovRow.appendChild(delBtnEl);
+    ov.appendChild(ovRow);
+
+    const ovName = document.createElement('div');
+    ovName.className = 'ov-name';
+    ovName.textContent = sc.label || '';
+    ov.appendChild(ovName);
+
+    btn.appendChild(ov);
     g.appendChild(btn);
   });
-  const add=document.createElement('div');
-  add.className='sc-add';
-  add.onclick=function(){openModal(null);};
-  add.innerHTML='<span>＋</span>ADD';
-  g.appendChild(add);
+
+  if (_shortcutsWritable) {
+    const add = document.createElement('div');
+    add.className = 'sc-add';
+    add.addEventListener('click', function() { openModal(null); });
+    const plusSpan = document.createElement('span');
+    plusSpan.textContent = '＋';
+    add.appendChild(plusSpan);
+    add.appendChild(document.createTextNode('ADD'));
+    g.appendChild(add);
+  }
 }
 
-function doSwap(a,b){if(a===b||a<0||b<0)return;const tmp=shortcuts[a];shortcuts[a]=shortcuts[b];shortcuts[b]=tmp;saveData();renderGrid();}
-function delBtn(id){const sc=shortcuts.find(function(s){return s.id===id;});if(!sc)return;if(!confirm('ลบปุ่ม "'+sc.label+'" ?'))return;shortcuts=shortcuts.filter(function(s){return s.id!==id;});saveData();renderGrid();}
-function dupBtn(id){const sc=shortcuts.find(function(s){return s.id===id;});if(!sc)return;const copy=JSON.parse(JSON.stringify(sc));copy.id=uid();copy.label=sc.label+' (copy)';shortcuts.push(copy);saveData();renderGrid();}
-function toggleEditMode(){editMode=!editMode;const btn=document.getElementById('editBtn');btn.textContent=editMode?'✔ DONE':'✏ EDIT';btn.classList.toggle('on',editMode);renderGrid();}
+function doSwap(a, b) {
+  if (a === b || a < 0 || b < 0 || a >= shortcuts.length || b >= shortcuts.length) return;
+  const scA = shortcuts[a];
+  const scB = shortcuts[b];
+  if (!scA || !scB) return;
+  const ordA = Number.isFinite(scA.order) ? scA.order : (a + 1) * 1000;
+  const ordB = Number.isFinite(scB.order) ? scB.order : (b + 1) * 1000;
+  const newOrdA = ordA === ordB ? ordB + 1 : ordB;
+  const newOrdB = ordA === ordB ? ordA - 1 : ordA;
+  const updates = { '_meta/seeded': true };
+  updates['items/' + scA.id + '/order'] = newOrdA;
+  updates['items/' + scB.id + '/order'] = newOrdB;
+  writeShortcutUpdates(updates, 'สลับตำแหน่งปุ่ม');
+}
+
+function delBtn(id) {
+  const sc = shortcuts.find(function(s) { return s.id === id; });
+  if (!sc) return;
+  if (typeof confirm === 'function' && !confirm('ลบปุ่ม "' + sc.label + '" ?')) return;
+  const updates = { '_meta/seeded': true };
+  updates['items/' + id] = null;
+  writeShortcutUpdates(updates, 'ลบปุ่ม ' + sc.label);
+}
+
+function dupBtn(id) {
+  const sc = shortcuts.find(function(s) { return s.id === id; });
+  if (!sc) return;
+  const copy = {
+    id: uid(),
+    order: nextShortcutOrder(),
+    label: (sc.label + ' (copy)').slice(0, 22),
+    sub: sc.sub || '',
+    cmdType: sc.cmdType,
+    cmdValue: sc.cmdValue,
+    icon: sc.icon || '⚡',
+    color: safeColor(sc.color)
+  };
+  const updates = { '_meta/seeded': true };
+  updates['items/' + copy.id] = copy;
+  writeShortcutUpdates(updates, 'ทำซ้ำปุ่ม ' + sc.label);
+}
+
+function toggleEditMode() {
+  if (!_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'ยังย้ายหรือซิงก์หน้าปุ่มลัดไม่เสร็จ ไม่สามารถเปิดโหมดแก้ไขได้');
+    return;
+  }
+  editMode = !editMode;
+  const btn = document.getElementById('editBtn');
+  const seed = document.getElementById('seedBtn');
+  if (btn) {
+    btn.textContent = editMode ? '✔ DONE' : '✏ EDIT';
+    btn.classList.toggle('on', editMode);
+  }
+  if (seed) seed.classList.toggle('show', editMode);
+  renderGrid();
+}
 
 /* ═══ CONTEXT MENU ═══ */
-function showCtx(x,y){const m=document.getElementById('ctxMenu');m.style.display='block';m.style.left=Math.min(x,window.innerWidth-160)+'px';m.style.top=Math.min(y,window.innerHeight-110)+'px';}
-function hideCtx(){document.getElementById('ctxMenu').style.display='none';}
-function ctxAction(a){hideCtx();if(!ctxId)return;if(a==='edit')openModal(ctxId);else if(a==='dup')dupBtn(ctxId);else if(a==='del')delBtn(ctxId);ctxId=null;}
-document.addEventListener('click',hideCtx);
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){hideCtx();closeModal();}});
-
-/* ═══ MODAL ═══ */
-let mType='control', mIcon='⚡', mColor='#7ee8fa', mEditId=null;
-function openModal(id){
-  mEditId=id;
-  const sc=id?shortcuts.find(function(s){return s.id===id;}):null;
-  document.getElementById('mHead').textContent=id?'แก้ไข Shortcut':'เพิ่ม Shortcut';
-  document.getElementById('mLabel').value=sc?sc.label:'';
-  document.getElementById('mSub').value=sc?(sc.sub||''):'';
-  mIcon=sc?(sc.icon||'⚡'):'⚡';mColor=sc?(sc.color||'#7ee8fa'):'#7ee8fa';mType=sc?(sc.cmdType||'control'):'control';
-  document.querySelectorAll('.cpill').forEach(function(p){p.classList.toggle('on',p.dataset.t===mType);});
-  renderCmdFields(sc);renderIcons();renderColors();updPrev();
-  document.getElementById('modalBg').classList.add('open');
-  setTimeout(function(){document.getElementById('mLabel').focus();},50);
+function showCtx(x, y) {
+  if (!_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'ยังย้ายหรือซิงก์หน้าปุ่มลัดไม่เสร็จ ไม่สามารถแก้ไขปุ่มได้');
+    return;
+  }
+  const m = document.getElementById('ctxMenu');
+  if (!m) return;
+  m.style.display = 'block';
+  const maxW = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth - 160 : x;
+  const maxH = typeof window !== 'undefined' && window.innerHeight ? window.innerHeight - 110 : y;
+  m.style.left = Math.min(x, maxW) + 'px';
+  m.style.top  = Math.min(y, maxH) + 'px';
 }
-function closeModal(){document.getElementById('modalBg').classList.remove('open');}
-document.getElementById('modalBg').addEventListener('click',function(e){if(e.target===this)closeModal();});
-function pickType(el){mType=el.dataset.t;document.querySelectorAll('.cpill').forEach(function(p){p.classList.remove('on');});el.classList.add('on');renderCmdFields(null);}
-function renderCmdFields(sc){
-  const f=document.getElementById('mCmdFields');f.innerHTML='';
-  if(mType==='control'){const sel=document.createElement('select');sel.id='mCtrl';sel.className='finput';CTRL.forEach(function(o){const op=document.createElement('option');op.value=o.v;op.textContent=o.l;if(sc&&sc.cmdType==='control'&&sc.cmdValue===o.v)op.selected=true;sel.appendChild(op);});f.appendChild(sel);}
-  else if(mType==='set'){const row=document.createElement('div');row.style='display:flex;gap:7px;align-items:center;';['HH','MM','SS'].forEach(function(lbl,i){const w=document.createElement('div');w.style='flex:1;position:relative;';const lab=document.createElement('div');lab.style='position:absolute;top:-8px;left:8px;font-size:8px;letter-spacing:.22em;color:var(--muted);background:#12121c;padding:0 3px;';lab.textContent=lbl;const inp=document.createElement('input');inp.type='number';inp.className='finput';inp.id='mT'+lbl;inp.style='font-family:Bebas Neue,sans-serif;font-size:20px;text-align:center;padding:7px 4px;';inp.placeholder='00';inp.min=0;inp.max=i===0?23:59;if(sc&&sc.cmdType==='set'){const t=+sc.cmdValue;inp.value=i===0?Math.floor(t/3600):i===1?Math.floor((t%3600)/60):t%60;}else inp.value=0;w.appendChild(lab);w.appendChild(inp);row.appendChild(w);if(i<2){const c=document.createElement('span');c.textContent=':';c.style='font-family:Bebas Neue,sans-serif;font-size:20px;color:var(--muted);';row.appendChild(c);}});f.appendChild(row);}
-  else if(mType==='add'||mType==='sub'){const w=document.createElement('div');w.style='position:relative;';const lab=document.createElement('div');lab.style='position:absolute;top:-8px;left:8px;font-size:8px;letter-spacing:.22em;color:var(--muted);background:#12121c;padding:0 3px;';lab.textContent='SECONDS';const inp=document.createElement('input');inp.type='number';inp.className='finput';inp.id='mAdj';inp.placeholder='60';inp.min=1;if(sc&&(sc.cmdType==='add'||sc.cmdType==='sub'))inp.value=+sc.cmdValue||60;else inp.value=60;w.appendChild(lab);w.appendChild(inp);f.appendChild(w);}
-  else if(mType==='custom'){const w=document.createElement('div');w.style='position:relative;';const lab=document.createElement('div');lab.style='position:absolute;top:-8px;left:8px;font-size:8px;letter-spacing:.22em;color:var(--muted);background:#12121c;padding:0 3px;';lab.textContent='COMMAND STRING';const inp=document.createElement('input');inp.type='text';inp.className='finput';inp.id='mCustom';inp.placeholder='e.g. set_300 or start';if(sc&&sc.cmdType==='custom')inp.value=sc.cmdValue||'';w.appendChild(lab);w.appendChild(inp);f.appendChild(w);}
+function hideCtx() {
+  const m = document.getElementById('ctxMenu');
+  if (m) m.style.display = 'none';
 }
-function renderIcons(){const p=document.getElementById('mIcons');p.innerHTML='';ICONS.forEach(function(ic){const el=document.createElement('div');el.className='ico'+(ic===mIcon?' on':'');el.textContent=ic;el.onclick=function(){mIcon=ic;renderIcons();updPrev();};p.appendChild(el);});}
-function renderColors(){const p=document.getElementById('mColors');p.innerHTML='';COLORS.forEach(function(c){const el=document.createElement('div');el.className='sw'+(c===mColor?' on':'');el.style.background=c;el.onclick=function(){mColor=c;renderColors();updPrev();};p.appendChild(el);});}
-function updPrev(){const lbl=document.getElementById('mLabel').value||'LABEL';const sub=document.getElementById('mSub').value||'';document.getElementById('pIcon').textContent=mIcon;document.getElementById('pLabel').textContent=lbl;document.getElementById('pSub').textContent=sub;document.getElementById('btnPrev').style.setProperty('--bc',mColor);}
-function saveBtn(){
-  const lbl=(document.getElementById('mLabel').value||'').trim();
-  if(!lbl){document.getElementById('mLabel').style.borderColor='var(--red)';document.getElementById('mLabel').focus();return;}
-  document.getElementById('mLabel').style.borderColor='';
-  const sub=(document.getElementById('mSub').value||'').trim(); let cmdVal='';
-  if(mType==='control')cmdVal=document.getElementById('mCtrl').value;
-  else if(mType==='set'){const h=+document.getElementById('mTHH').value||0,m=+document.getElementById('mTMM').value||0,s=+document.getElementById('mTSS').value||0;cmdVal=String(h*3600+m*60+s||0);}
-  else if(mType==='add'||mType==='sub')cmdVal=String(+document.getElementById('mAdj').value||60);
-  else if(mType==='custom')cmdVal=(document.getElementById('mCustom').value||'').trim();
-  const sc={id:mEditId||uid(),label:lbl,sub:sub,cmdType:mType,cmdValue:cmdVal,icon:mIcon,color:mColor};
-  if(mEditId){const i=shortcuts.findIndex(function(s){return s.id===mEditId;});if(i>-1)shortcuts[i]=sc;else shortcuts.push(sc);}
-  else shortcuts.push(sc);
-  saveData();renderGrid();closeModal();
+function ctxAction(a) {
+  hideCtx();
+  if (!ctxId) return;
+  const targetId = ctxId;
+  ctxId = null;
+  if (a === 'edit') openModal(targetId);
+  else if (a === 'dup') dupBtn(targetId);
+  else if (a === 'del') delBtn(targetId);
 }
-
-/* ═══ AUTH ═══ */
-function loginEmail(){
-  const e=(document.getElementById('logEmail').value||'').trim();
-  const p=document.getElementById('logPass').value||'';
-  const err=document.getElementById('loginErr');
-  err.textContent='';
-  if(!e||!p){err.textContent='กรุณากรอก Email และ Password';return;}
-  err.textContent='กำลังตรวจสอบ...';
-  firebase.auth().signInWithEmailAndPassword(e,p).catch(function(error){
-    const msg=error.code==='auth/user-not-found'?'ไม่พบบัญชีนี้':error.code==='auth/wrong-password'?'รหัสผ่านไม่ถูกต้อง':error.code==='auth/invalid-email'?'รูปแบบ Email ไม่ถูกต้อง':error.code==='auth/invalid-credential'?'Email หรือ Password ไม่ถูกต้อง':error.code==='auth/too-many-requests'?'ลองใหม่ภายหลัง':'เข้าสู่ระบบไม่ได้: '+error.message;
-    err.textContent=msg;
-  });
-}
-function doLogout(){firebase.auth().signOut();}
-
-firebase.initializeApp(FB);
-db=firebase.database();
-
-db.ref('.info/connected').on('value',function(s){
-  document.getElementById('fbDot').className='dot'+(s.val()?' live':' dead');
-  document.getElementById('fbLabel').textContent=s.val()?'LIVE':'OFFLINE';
+document.addEventListener('click', hideCtx);
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') { hideCtx(); closeModal(); }
 });
 
-firebase.auth().onAuthStateChanged(function(user){
-  if(user){
-    const ls=document.getElementById('loginScreen');
-    ls.style.transition='opacity .4s';ls.style.opacity='0';
-    setTimeout(function(){ls.style.display='none';},420);
-    document.getElementById('uName').textContent=user.displayName||user.email;
-    if(user.photoURL){const a=document.getElementById('uAvatar');a.src=user.photoURL;a.style.display='block';}
+/* ═══ MODAL ═══ */
+let mType = 'control', mIcon = '⚡', mColor = '#7ee8fa', mEditId = null;
+
+function setModalError(msg) {
+  const errEl = document.getElementById('mErr');
+  if (errEl) errEl.textContent = msg || '';
+}
+
+function openModal(id) {
+  if (!_shortcutsHydrated || !_shortcutsWritable) {
+    showBanner('warn', 'ยังย้ายหรือซิงก์หน้าปุ่มลัดไม่เสร็จ ไม่สามารถเพิ่มหรือแก้ไขปุ่มได้');
+    return;
+  }
+  mEditId = id;
+  setModalError('');
+  const sc = id ? shortcuts.find(function(s) { return s.id === id; }) : null;
+  document.getElementById('mHead').textContent = id ? 'แก้ไข Shortcut' : 'เพิ่ม Shortcut';
+  document.getElementById('mLabel').value = sc ? sc.label : '';
+  document.getElementById('mLabel').style.borderColor = '';
+  document.getElementById('mSub').value = sc ? (sc.sub || '') : '';
+  mIcon  = sc ? (sc.icon || '⚡') : '⚡';
+  mColor = sc ? safeColor(sc.color) : '#7ee8fa';
+  mType  = sc && VALID_CMD_TYPE_SET.has(sc.cmdType) ? sc.cmdType : 'control';
+  document.querySelectorAll('.cpill').forEach(function(p) {
+    p.classList.toggle('on', p.getAttribute('data-t') === mType);
+  });
+  renderCmdFields(sc);
+  renderIcons();
+  renderColors();
+  updPrev();
+  document.getElementById('modalBg').classList.add('open');
+  setTimeout(function() {
+    if (document.getElementById('modalBg').classList.contains('open')) {
+      document.getElementById('mLabel').focus();
+    }
+  }, 50);
+}
+
+function closeModal() {
+  setModalError('');
+  document.getElementById('modalBg').classList.remove('open');
+}
+
+document.getElementById('modalBg').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+function pickType(el) {
+  mType = el.getAttribute('data-t') || 'control';
+  setModalError('');
+  document.querySelectorAll('.cpill').forEach(function(p) { p.classList.remove('on'); });
+  el.classList.add('on');
+  renderCmdFields(null);
+}
+
+function renderCmdFields(sc) {
+  const f = document.getElementById('mCmdFields');
+  while (f.firstChild) f.removeChild(f.firstChild);
+
+  if (mType === 'control') {
+    const sel = document.createElement('select');
+    sel.id = 'mCtrl';
+    sel.className = 'finput';
+    CTRL.forEach(function(o) {
+      const op = document.createElement('option');
+      op.value = o.v;
+      op.textContent = o.l;
+      if (sc && sc.cmdType === 'control' && sc.cmdValue === o.v) op.selected = true;
+      sel.appendChild(op);
+    });
+    f.appendChild(sel);
+  } else if (mType === 'set') {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:7px;align-items:center;';
+    const initSec = (sc && sc.cmdType === 'set' && parsePositiveSeconds(Number(sc.cmdValue)))
+      ? Number(sc.cmdValue)
+      : 300;
+    ['HH', 'MM', 'SS'].forEach(function(lbl, i) {
+      const w = document.createElement('div');
+      w.style.cssText = 'flex:1;position:relative;';
+      const lab = document.createElement('div');
+      lab.style.cssText = 'position:absolute;top:-8px;left:8px;font-size:8px;letter-spacing:.22em;color:var(--muted);background:#12121c;padding:0 3px;';
+      lab.textContent = lbl;
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.className = 'finput';
+      inp.id = 'mT' + lbl;
+      inp.style.cssText = 'font-family:Bebas Neue,sans-serif;font-size:20px;text-align:center;padding:7px 4px;';
+      inp.placeholder = '00';
+      inp.min = '0';
+      inp.max = i === 0 ? '23' : '59';
+      inp.value = String(i === 0 ? Math.floor(initSec / 3600) : i === 1 ? Math.floor((initSec % 3600) / 60) : (initSec % 60));
+      w.appendChild(lab);
+      w.appendChild(inp);
+      row.appendChild(w);
+      if (i < 2) {
+        const c = document.createElement('span');
+        c.textContent = ':';
+        c.style.cssText = 'font-family:Bebas Neue,sans-serif;font-size:20px;color:var(--muted);';
+        row.appendChild(c);
+      }
+    });
+    f.appendChild(row);
+  } else if (mType === 'add' || mType === 'sub') {
+    const w = document.createElement('div');
+    w.style.cssText = 'position:relative;';
+    const lab = document.createElement('div');
+    lab.style.cssText = 'position:absolute;top:-8px;left:8px;font-size:8px;letter-spacing:.22em;color:var(--muted);background:#12121c;padding:0 3px;';
+    lab.textContent = 'SECONDS';
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'finput';
+    inp.id = 'mAdj';
+    inp.placeholder = '60';
+    inp.min = '1';
+    inp.max = String(MAX_INPUT_SEC);
+    const initAdj = (sc && (sc.cmdType === 'add' || sc.cmdType === 'sub') && parsePositiveSeconds(Number(sc.cmdValue)))
+      ? Number(sc.cmdValue)
+      : 60;
+    inp.value = String(initAdj);
+    w.appendChild(lab);
+    w.appendChild(inp);
+    f.appendChild(w);
+  } else if (mType === 'custom') {
+    const w = document.createElement('div');
+    w.style.cssText = 'position:relative;';
+    const lab = document.createElement('div');
+    lab.style.cssText = 'position:absolute;top:-8px;left:8px;font-size:8px;letter-spacing:.22em;color:var(--muted);background:#12121c;padding:0 3px;';
+    lab.textContent = 'COMMAND (เช่น start, set_300, add_60, t2:start)';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'finput';
+    inp.id = 'mCustom';
+    inp.placeholder = 'e.g. set_300, add_60, start, t2:set_600';
+    if (sc && sc.cmdType === 'custom') inp.value = sc.cmdValue || '';
+    w.appendChild(lab);
+    w.appendChild(inp);
+    f.appendChild(w);
+  }
+}
+
+function renderIcons() {
+  const p = document.getElementById('mIcons');
+  while (p.firstChild) p.removeChild(p.firstChild);
+  ICONS.forEach(function(ic) {
+    const el = document.createElement('div');
+    el.className = 'ico' + (ic === mIcon ? ' on' : '');
+    el.textContent = ic;
+    el.addEventListener('click', function() { mIcon = ic; renderIcons(); updPrev(); });
+    p.appendChild(el);
+  });
+}
+
+function renderColors() {
+  const p = document.getElementById('mColors');
+  while (p.firstChild) p.removeChild(p.firstChild);
+  COLORS.forEach(function(c) {
+    const el = document.createElement('div');
+    el.className = 'sw' + (c === mColor ? ' on' : '');
+    el.style.background = c;
+    el.addEventListener('click', function() { mColor = c; renderColors(); updPrev(); });
+    p.appendChild(el);
+  });
+}
+
+function updPrev() {
+  const lbl = document.getElementById('mLabel').value || 'LABEL';
+  const sub = document.getElementById('mSub').value || '';
+  document.getElementById('pIcon').textContent = mIcon;
+  document.getElementById('pLabel').textContent = lbl;
+  document.getElementById('pSub').textContent = sub;
+  document.getElementById('btnPrev').style.setProperty('--bc', safeColor(mColor));
+}
+
+function saveBtn() {
+  setModalError('');
+  const lblEl = document.getElementById('mLabel');
+  const lbl = (lblEl.value || '').trim().slice(0, 22);
+  if (!lbl) {
+    lblEl.style.borderColor = 'var(--red)';
+    setModalError('กรุณากรอกชื่อปุ่ม');
+    lblEl.focus();
+    return;
+  }
+  lblEl.style.borderColor = '';
+  const sub = (document.getElementById('mSub').value || '').trim().slice(0, 22);
+  let cmdVal = '';
+
+  if (mType === 'control') {
+    const v = document.getElementById('mCtrl').value;
+    if (!VALID_CTRL_SET.has(v)) {
+      setModalError('คำสั่งควบคุมไม่ถูกต้อง');
+      return;
+    }
+    cmdVal = v;
+  } else if (mType === 'set') {
+    const total = parseHMSInputs('mTHH', 'mTMM', 'mTSS');
+    if (!total) {
+      setModalError('เวลาที่ตั้งต้องเป็นจำนวนเต็ม ตั้งแต่ 00:00:01 ถึง 23:59:59');
+      return;
+    }
+    cmdVal = String(total);
+  } else if (mType === 'add' || mType === 'sub') {
+    const adjRaw = document.getElementById('mAdj').value;
+    const adj = parsePositiveSeconds(adjRaw === '' ? NaN : Number(adjRaw));
+    if (!adj) {
+      setModalError('จำนวนวินาทีต้องเป็นจำนวนเต็มตั้งแต่ 1 ถึง 86399');
+      return;
+    }
+    cmdVal = String(adj);
+  } else if (mType === 'custom') {
+    const rawCustom = (document.getElementById('mCustom').value || '').trim();
+    if (!parseCustomCommand(rawCustom)) {
+      setModalError('คำสั่งไม่รองรับ (ใช้ start, pause, reset, stop, set_300, add_60, sub_60 หรือ t2:...)');
+      return;
+    }
+    cmdVal = rawCustom.toLowerCase();
+  } else {
+    setModalError('ประเภทคำสั่งไม่ถูกต้อง');
+    return;
+  }
+
+  const existing = mEditId ? shortcuts.find(function(s) { return s.id === mEditId; }) : null;
+  const sc = {
+    id: existing ? existing.id : (mEditId || uid()),
+    order: existing && Number.isFinite(existing.order) ? existing.order : nextShortcutOrder(),
+    label: lbl,
+    sub: sub,
+    cmdType: mType,
+    cmdValue: cmdVal,
+    icon: mIcon,
+    color: safeColor(mColor)
+  };
+
+  const updates = { '_meta/seeded': true };
+  updates['items/' + sc.id] = sc;
+  if (writeShortcutUpdates(updates, 'บันทึกปุ่ม ' + sc.label)) {
+    closeModal();
+  }
+}
+
+/* ═══ AUTH & ACCOUNT ISOLATION ═══ */
+function clearAuthPassword() {
+  const p = document.getElementById('logPass');
+  if (p) { p.value = ''; p.defaultValue = ''; }
+}
+
+function clearAuthForm() {
+  const e = document.getElementById('logEmail');
+  if (e) { e.value = ''; e.defaultValue = ''; }
+  clearAuthPassword();
+  const err = document.getElementById('loginErr');
+  if (err) err.textContent = '';
+}
+
+function cancelHideLogin() {
+  if (_hideLoginTimer) {
+    clearTimeout(_hideLoginTimer);
+    _hideLoginTimer = null;
+  }
+}
+
+function showLoginScreen() {
+  cancelHideLogin();
+  const ls = document.getElementById('loginScreen');
+  ls.style.transition = '';
+  ls.style.display = 'flex';
+  ls.style.opacity = '1';
+}
+
+function hideLoginScreen() {
+  cancelHideLogin();
+  const ls = document.getElementById('loginScreen');
+  ls.style.transition = 'opacity .4s';
+  ls.style.opacity = '0';
+  _hideLoginTimer = setTimeout(function() {
+    _hideLoginTimer = null;
+    if (_activeUid) ls.style.display = 'none';
+  }, 420);
+}
+
+function loginEmail() {
+  if (_signingIn) return;
+  const e = (document.getElementById('logEmail').value || '').trim();
+  const p = document.getElementById('logPass').value || '';
+  const err = document.getElementById('loginErr');
+  const btn = document.getElementById('loginBtn');
+  err.textContent = '';
+  if (!e || !p) {
+    err.textContent = 'กรุณากรอก Email และ Password';
+    return;
+  }
+  _signingIn = true;
+  if (btn) btn.disabled = true;
+  err.textContent = 'กำลังตรวจสอบ...';
+
+  firebase.auth().signInWithEmailAndPassword(e, p).then(function() {
+    clearAuthPassword();
+    err.textContent = '';
+  }).catch(function(error) {
+    clearAuthPassword();
+    const code = error && error.code ? error.code : '';
+    const msg = code === 'auth/user-not-found'     ? 'ไม่พบบัญชีนี้'
+              : code === 'auth/wrong-password'     ? 'รหัสผ่านไม่ถูกต้อง'
+              : code === 'auth/invalid-email'      ? 'รูปแบบ Email ไม่ถูกต้อง'
+              : code === 'auth/invalid-credential' ? 'Email หรือ Password ไม่ถูกต้อง'
+              : code === 'auth/too-many-requests'  ? 'ลองใหม่ภายหลัง'
+              : 'เข้าสู่ระบบไม่ได้';
+    err.textContent = msg;
+  }).then(function() {
+    _signingIn = false;
+    if (btn) btn.disabled = false;
+  });
+}
+
+function doLogout() {
+  clearAuthForm();
+  closeModal();
+  hideCtx();
+  firebase.auth().signOut().catch(function() {
+    clearAuthForm();
+  });
+}
+
+document.getElementById('loginBtn').addEventListener('click', loginEmail);
+document.getElementById('logPass').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') loginEmail();
+});
+document.getElementById('logoutBtn').addEventListener('click', doLogout);
+window.addEventListener('pageshow', function() {
+  if (!_activeUid) clearAuthForm();
+  else clearAuthPassword();
+});
+
+function resetSessionStateForNewUid(nextUid) {
+  _sessionEpoch++;
+  _pendingWrites = 0;
+  _lastSyncError = '';
+  hideBanner();
+  closeModal();
+  hideCtx();
+
+  detachTimerListener();
+  detachTimerListener2();
+  _detachPageListener();
+
+  shortcuts = [];
+  if (editMode) {
+    editMode = false;
+    const btn = document.getElementById('editBtn');
+    const seed = document.getElementById('seedBtn');
+    if (btn) { btn.textContent = '✏ EDIT'; btn.classList.remove('on'); }
+    if (seed) seed.classList.remove('show');
+  }
+  document.querySelectorAll('.pre-chip').forEach(function(b) { b.classList.remove('active'); });
+  resetLogUI();
+
+  _activeUid = nextUid;
+  renderLive();
+  renderLive2();
+  renderGrid();
+  updateControlsLock();
+  updateConnBadge();
+}
+
+/* ═══ FIREBASE INIT ═══ */
+firebase.initializeApp(FB);
+db = firebase.database();
+
+db.ref('.info/serverTimeOffset').on('value', function(s) {
+  _serverOffsetMs = Number(s.val()) || 0;
+  renderLive();
+  renderLive2();
+});
+
+db.ref('.info/connected').on('value', function(s) {
+  const nextConn = !!s.val();
+  if (_isConnected && !nextConn) {
+    _connEpoch++;
+    dropQueuedChannelCommands(fb, 'การเชื่อมต่อขาดหาย');
+    dropQueuedChannelCommands(fb2, 'การเชื่อมต่อขาดหาย');
+  }
+  _isConnected = nextConn;
+  updateConnBadge();
+});
+
+firebase.auth().onAuthStateChanged(function(user) {
+  const nextUid = (user && user.uid) ? String(user.uid) : null;
+  if (_activeUid !== nextUid) {
+    resetSessionStateForNewUid(nextUid);
+  }
+
+  const avatar = document.getElementById('uAvatar');
+  if (user && nextUid) {
+    clearAuthPassword();
+    document.getElementById('loginErr').textContent = '';
+    hideLoginScreen();
+    document.getElementById('uName').textContent = user.displayName || user.email || '—';
+    if (user.photoURL && /^https?:\/\//i.test(String(user.photoURL))) {
+      avatar.src = user.photoURL;
+      avatar.style.display = 'block';
+    } else {
+      avatar.removeAttribute('src');
+      avatar.style.display = 'none';
+    }
     attachTimerListener();
     attachTimerListener2();
     loadData();
-  }else{
-    document.getElementById('loginScreen').style.cssText='display:flex;opacity:1;';
-    document.getElementById('uAvatar').style.display='none';
-    document.getElementById('uName').textContent='—';
-    document.getElementById('logEmail').value='';
-    document.getElementById('logPass').value='';
-    document.getElementById('loginErr').textContent='';
-    detachTimerListener();
-    detachTimerListener2();
-    _detachPageListener();
-    shortcuts=[];
-    document.getElementById('scGrid').innerHTML='';
+  } else {
+    clearAuthForm();
+    avatar.removeAttribute('src');
+    avatar.style.display = 'none';
+    document.getElementById('uName').textContent = '—';
+    const g = document.getElementById('scGrid');
+    if (g) { while (g.firstChild) g.removeChild(g.firstChild); }
+    showLoginScreen();
   }
+  updateControlsLock();
+  updateConnBadge();
 });
 
+resetLogUI();
+syncPageColsUI();
+updateControlsLock();
 renderLive();
 renderLive2();
+updateConnBadge();
 </script>
 </body>
 </html>
