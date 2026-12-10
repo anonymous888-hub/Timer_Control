@@ -1885,12 +1885,19 @@ function defaultShortcutsArray() {
   ];
 }
 
+function shortcutIdForFirebase(id) {
+  const key = id.replace(/[.#$\[\]\/\x00-\x1f\x7f]/g, '_');
+  // Firebase 8 calls hasOwnProperty on the items object during validation.
+  if (key === 'hasOwnProperty' || key === '__proto__') return 'sc_' + key;
+  return key;
+}
+
 function arrayToPagePayload(arr) {
-  const items = Object.create(null);
+  const items = {};
   const seenIds = new Set();
   arr.forEach(function(item, idx) {
     let baseId = (item && typeof item.id === 'string' && item.id.trim()) ? item.id.trim().slice(0, 56) : ('sc_' + idx);
-    baseId = baseId.replace(/[.#$\[\]\/]/g, '_');
+    baseId = shortcutIdForFirebase(baseId);
     if (!baseId || baseId === '_meta' || baseId === 'items') baseId = 'sc_' + idx;
     let uniqueId = baseId;
     let suffix = 2;
@@ -1911,7 +1918,7 @@ function arrayToPagePayload(arr) {
 function normalizeShortcut(raw, fallbackId, idx) {
   if (!raw || typeof raw !== 'object') return null;
   const rawId = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim().slice(0, 64) : String(fallbackId || uid());
-  const id = rawId.replace(/[.#$\[\]\/]/g, '_') || ('sc_' + idx);
+  const id = shortcutIdForFirebase(rawId) || ('sc_' + idx);
   const label = (typeof raw.label === 'string') ? raw.label.trim().slice(0, 22) : '';
   if (!label) return null;
   const sub = (typeof raw.sub === 'string') ? raw.sub.trim().slice(0, 22) : '';
@@ -2014,8 +2021,13 @@ function loadPageShortcuts() {
   _legacyPageRef = legRef;
   let migrationInFlight = false;
 
+  function isCurrentLoad() {
+    return _pageRef === ref && _sessionEpoch === epoch &&
+      _activeUid === uidVal && currentPage === pageNum;
+  }
+
   const onVal = function(snap) {
-    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+    if (!isCurrentLoad()) return;
     const raw = snap.val();
     const parsed = parseShortcutsSnapshot(raw);
 
@@ -2037,6 +2049,16 @@ function loadPageShortcuts() {
       migrationInFlight = true;
 
       const seedFromList = function(sourceList, isIntentionalEmpty, expectedCount) {
+        if (!isCurrentLoad() || _shortcutsWritable) {
+          migrationInFlight = false;
+          return;
+        }
+        shortcuts = sourceList;
+        _shortcutsHydrated = true;
+        renderGrid();
+        updateControlsLock();
+        updateConnBadge();
+
         const targetPayload = isIntentionalEmpty
           ? { _meta: { seeded: true, schema: 2, count: 0 } }
           : arrayToPagePayload(sourceList);
@@ -2054,7 +2076,7 @@ function loadPageShortcuts() {
           return targetPayload;
         }, function(txErr) {
           migrationInFlight = false;
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           if (txErr) {
             _shortcutsHydrated = true;
             _shortcutsWritable = false;
@@ -2068,25 +2090,19 @@ function loadPageShortcuts() {
 
       if (legRef) {
         legRef.once('value', function(legSnap) {
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           const ext = parseShortcutsSnapshot(legSnap.val());
           if (ext.sourceCount > 0) {
-            shortcuts = ext.list;
-            renderGrid();
             seedFromList(ext.list, false, ext.sourceCount);
           } else if (ext.kind === 'intentionally_empty' || ext.kind === 'structured') {
-            shortcuts = [];
-            renderGrid();
             seedFromList([], true, 0);
           } else {
             const defs = defaultShortcutsArray();
-            shortcuts = defs;
-            renderGrid();
             seedFromList(defs, false, defs.length);
           }
         }, function(legErr) {
           migrationInFlight = false;
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           _shortcutsHydrated = true;
           _shortcutsWritable = false;
           _lastSyncError = String((legErr && (legErr.code || legErr.message)) || 'LEGACY_READ_ERR');
@@ -2130,7 +2146,7 @@ function loadPageShortcuts() {
           return cleanPayload;
         }, function(txErr, committed, txSnap) {
           migrationInFlight = false;
-          if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+          if (!isCurrentLoad()) return;
           if (txErr) {
             _shortcutsWritable = false;
             _lastSyncError = String(txErr.code || txErr.message || 'MIGRATE_WRITE_ERR');
@@ -2172,7 +2188,7 @@ function loadPageShortcuts() {
   };
 
   const onErr = function(err) {
-    if (_sessionEpoch !== epoch || _activeUid !== uidVal || currentPage !== pageNum) return;
+    if (!isCurrentLoad()) return;
     _shortcutsWritable = false;
     _lastSyncError = (err && err.code) ? String(err.code) : 'SHORTCUT_READ_ERR';
     updateControlsLock();
